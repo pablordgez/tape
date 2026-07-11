@@ -109,12 +109,11 @@ function FullOscilloscope(): React.JSX.Element {
       context.shadowColor = safe ? 'transparent' : color
       context.shadowBlur = safe ? 0 : 7 * intensity * ratio
       context.beginPath()
-      const visibleSamples = Math.min(512, samples.length)
-      const sampleStart = samples.length - visibleSamples
-      const traceStart = width * .03
-      const playhead = width * .5
+      const visibleSamples = samples.length
+      const sampleStart = 0
+      const traceStart = 0
       for (let index = 0; index < visibleSamples; index += 1) {
-        const x = traceStart + index / Math.max(1, visibleSamples - 1) * (playhead - traceStart)
+        const x = traceStart + index / Math.max(1, visibleSamples - 1) * width
         const y = height * (center + (samples[sampleStart + index] ?? 0) * .2 * intensity)
         if (index === 0) context.moveTo(x, y)
         else context.lineTo(x, y)

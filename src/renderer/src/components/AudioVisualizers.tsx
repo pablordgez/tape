@@ -38,12 +38,11 @@ export function Oscilloscope(): React.JSX.Element {
       const drawChannel = (samples: Float32Array, center: number, color: string): void => {
         context.strokeStyle = color
         context.beginPath()
-        const visibleSamples = Math.min(384, samples.length)
-        const sampleStart = samples.length - visibleSamples
-        const traceStart = width * .03
-        const playhead = width * .5
+        const visibleSamples = samples.length
+        const sampleStart = 0
+        const traceStart = 0
         for (let index = 0; index < visibleSamples; index += 1) {
-          const x = traceStart + index / Math.max(1, visibleSamples - 1) * (playhead - traceStart)
+          const x = traceStart + index / Math.max(1, visibleSamples - 1) * width
           const y = (center + (samples[sampleStart + index] ?? 0) * .2) * height
           if (index === 0) context.moveTo(x, y)
           else context.lineTo(x, y)
