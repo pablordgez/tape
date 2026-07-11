@@ -1,5 +1,5 @@
-import { ImagePlus, MousePointer2, PenLine, Save, StickyNote, Trash2, X } from 'lucide-react'
-import { useRef, type DragEvent } from 'react'
+import { ImagePlus, Minimize2, MousePointer2, PenLine, Save, StickyNote, Trash2, X } from 'lucide-react'
+import { useRef, useState, type DragEvent } from 'react'
 import type { ArtworkDocument, ArtworkLayer, ArtworkPaperLayer, ArtworkStickerLayer } from '../domain/mixtape'
 import { useStickerStore } from '../store/useStickerStore'
 
@@ -7,10 +7,12 @@ export type CaseCraftTool = 'select' | 'marker' | 'brush' | 'eraser'
 
 interface CaseCraftControlsProps {
   document: ArtworkDocument
+  surface: 'jcard' | 'case-front'
   tool: CaseCraftTool
   color: string
   size: number
   selectedLayerId: string | null
+  onSurface: (surface: 'jcard' | 'case-front') => void
   onTool: (tool: CaseCraftTool) => void
   onColor: (color: string) => void
   onSize: (size: number) => void
@@ -19,8 +21,9 @@ interface CaseCraftControlsProps {
   onCancel: () => void
 }
 
-export function CaseCraftControls({ document, tool, color, size, selectedLayerId, onTool, onColor, onSize, onDocument, onSave, onCancel }: CaseCraftControlsProps): React.JSX.Element {
+export function CaseCraftControls({ document, surface, tool, color, size, selectedLayerId, onSurface, onTool, onColor, onSize, onDocument, onSave, onCancel }: CaseCraftControlsProps): React.JSX.Element {
   const inputRef = useRef<HTMLInputElement>(null)
+  const [collapsed, setCollapsed] = useState(false)
   const stickers = useStickerStore((state) => state.stickers)
   const addSticker = useStickerStore((state) => state.addSticker)
   const removeSticker = useStickerStore((state) => state.removeSticker)
@@ -40,8 +43,12 @@ export function CaseCraftControls({ document, tool, color, size, selectedLayerId
     reader.readAsDataURL(file)
   }
 
-  return <section className="case-craft-controls" aria-label="3D case craft controls">
-    <header><span><strong>CRAFT SURFACE</strong><small>Draw on the open 3D case. Drag paper or stickers onto the exact spot.</small></span><button onClick={onCancel} aria-label="Close 3D craft mode"><X size={14} /></button></header>
+  return <section className="case-craft-controls" aria-label="3D case craft controls" data-collapsed={collapsed ? 'true' : 'false'}>
+    <header><span><strong>CRAFT SURFACE</strong><small>{collapsed ? `${surface === 'jcard' ? 'Paper insert' : 'Clear lid'} selected · draw directly on the model` : 'Draw directly on either the paper insert or the opened clear lid. Drops stick to the selected surface.'}</small></span><div><button onClick={() => setCollapsed((value) => !value)} aria-label={collapsed ? 'Show craft controls' : 'Hide craft controls'}><Minimize2 size={14} /></button><button onClick={onCancel} aria-label="Close 3D craft mode"><X size={14} /></button></div></header>
+    <div className="case-craft-surfaces" role="tablist" aria-label="Surface to customize">
+      <button role="tab" aria-selected={surface === 'jcard'} className={surface === 'jcard' ? 'active' : ''} onClick={() => onSurface('jcard')}>PAPER INSERT</button>
+      <button role="tab" aria-selected={surface === 'case-front'} className={surface === 'case-front' ? 'active' : ''} onClick={() => onSurface('case-front')}>CLEAR LID</button>
+    </div>
     <div className="case-craft-tools" role="toolbar" aria-label="3D craft tools">
       <button className={tool === 'select' ? 'active' : ''} onClick={() => onTool('select')}><MousePointer2 size={13} /> MOVE</button>
       <button className={tool === 'marker' ? 'active' : ''} onClick={() => onTool('marker')}><PenLine size={13} /> MARKER</button>

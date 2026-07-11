@@ -55,21 +55,35 @@ try {
 
   const scene = page.locator('.case-canvas canvas')
   await scene.waitFor()
+  await page.waitForFunction(() => document.querySelector('.case-canvas')?.getAttribute('data-hinge-state') === 'open')
   const bounds = await scene.boundingBox()
   assert(bounds, '3D case canvas should be visible.')
-  await page.getByRole('button', { name: /plain/i }).dragTo(scene, { targetPosition: { x: bounds.width * .68, y: bounds.height * .48 } })
-  await page.waitForFunction(() => document.querySelector('.case-canvas')?.getAttribute('data-craft-physical-count') === '1')
-
   await page.getByRole('button', { name: 'MARKER', exact: true }).click()
-  await page.mouse.move(bounds.x + bounds.width * .62, bounds.y + bounds.height * .44)
+  await page.mouse.move(bounds.x + bounds.width * .76, bounds.y + bounds.height * .42)
   await page.mouse.down()
-  await page.mouse.move(bounds.x + bounds.width * .74, bounds.y + bounds.height * .56, { steps: 18 })
+  await page.mouse.move(bounds.x + bounds.width * .84, bounds.y + bounds.height * .55, { steps: 18 })
   await page.mouse.up()
   await page.waitForFunction(() => document.querySelector('.case-canvas')?.getAttribute('data-craft-stroke-count') === '1')
+  assert(await page.locator('.case-canvas').getAttribute('data-craft-case-stroke-count') === '0', 'The insert stroke should remain on the J-card surface.')
+
+  await page.getByRole('tab', { name: 'CLEAR LID' }).click()
+  await page.getByRole('button', { name: 'Hide craft controls' }).click()
+  const caseStrokeStarted = performance.now()
+  await page.mouse.move(bounds.x + bounds.width * .27, bounds.y + bounds.height * .46)
+  await page.mouse.down()
+  await page.mouse.move(bounds.x + bounds.width * .39, bounds.y + bounds.height * .57, { steps: 36 })
+  await page.mouse.up()
+  assert(performance.now() - caseStrokeStarted < 2_000, 'A long direct 3D stroke should remain responsive.')
+  await page.waitForFunction(() => document.querySelector('.case-canvas')?.getAttribute('data-craft-stroke-count') === '2' && document.querySelector('.case-canvas')?.getAttribute('data-craft-case-stroke-count') === '1')
+
+  await page.getByRole('button', { name: 'Show craft controls' }).click()
+  await page.getByRole('button', { name: /plain/i }).dragTo(scene, { targetPosition: { x: bounds.width * .42, y: bounds.height * .48 } })
+  await page.waitForFunction(() => document.querySelector('.case-canvas')?.getAttribute('data-craft-physical-count') === '1')
 
   await page.locator('.case-sticker-collection input[type="file"]').setInputFiles(resolve(libraryRoot, 'Calibration Signals', 'cover.png'))
   await page.waitForTimeout(300)
   assert(await page.locator('.case-sticker-collection article').count() === 1, 'Imported sticker art should be retained in the separately managed reusable collection.')
+  await page.getByRole('tab', { name: 'PAPER INSERT' }).click()
   await page.locator('.case-sticker-collection article > button').first().dragTo(scene, { targetPosition: { x: bounds.width * .72, y: bounds.height * .48 } })
   await page.waitForFunction(() => document.querySelector('.case-canvas')?.getAttribute('data-craft-physical-count') === '2')
 
@@ -92,14 +106,19 @@ try {
   }
   assert(saved?.version === 2, 'Album craft should save as an editable version-two document.')
   assert(saved.layers.some((layer) => layer.kind === 'paper') && saved.layers.some((layer) => layer.kind === 'stroke') && saved.layers.some((layer) => layer.kind === 'sticker'), 'Saved album craft should retain paper, marker, and sticker layers.')
+  assert(saved.layers.some((layer) => layer.kind === 'stroke' && layer.surface === 'case-front'), 'Saved album craft should retain marker strokes made directly on the clear case.')
   await page.screenshot({ path: resolve(screenshotRoot, '02-crafted-3d-case.png'), fullPage: true })
 
   await app.close()
   app = await launch()
   page = await app.firstWindow()
   watch()
-  const reopened = await page.evaluate(async (title) => (await window.tapeDesktop.getLibrary()).albums.find((album) => album.title === title)?.appearance?.craft, selectedTitle)
-  assert(reopened?.layers.length === 3, 'Craft layers should survive a complete application restart.')
+  let reopened
+  for (let attempt = 0; attempt < 25 && reopened?.layers.length !== 4; attempt += 1) {
+    reopened = await page.evaluate(async (title) => (await window.tapeDesktop.getLibrary()).albums.find((album) => album.title === title)?.appearance?.craft, selectedTitle)
+    if (reopened?.layers.length !== 4) await page.waitForTimeout(100)
+  }
+  assert(reopened?.layers.length === 4 && reopened.layers.some((layer) => layer.kind === 'stroke' && layer.surface === 'case-front'), `Craft layers on both the insert and clear case should survive a complete application restart. Reopened: ${JSON.stringify(reopened?.layers)}`)
   await page.locator('.album-spine').first().waitFor({ timeout: 15_000 })
   assert(await page.locator('.spine-craft').count() >= 1, 'Saved craft should render on the physical library spine.')
   await page.screenshot({ path: resolve(screenshotRoot, '03-crafted-library-spine.png'), fullPage: true })

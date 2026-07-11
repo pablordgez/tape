@@ -50,6 +50,7 @@ export function CaseInspector({ album, selectedVolume, onSelectVolume, phase, de
   const [craftOpen, setCraftOpen] = useState(false)
   const [craftDraft, setCraftDraft] = useState<ArtworkDocument>(() => cloneArtwork(album.appearance?.craft ?? DEFAULT_CRAFT_ARTWORK))
   const [craftTool, setCraftTool] = useState<CaseCraftTool>('marker')
+  const [craftSurface, setCraftSurface] = useState<'jcard' | 'case-front'>('jcard')
   const [craftColor, setCraftColor] = useState('#a3462d')
   const [craftSize, setCraftSize] = useState(12)
   const [selectedCraftLayerId, setSelectedCraftLayerId] = useState<string | null>(null)
@@ -87,7 +88,7 @@ export function CaseInspector({ album, selectedVolume, onSelectVolume, phase, de
           <ChevronLeft size={17} /> {t('case.back')}
         </button>
         <CassetteScene album={previewAlbum} isOpen={craftOpen || phase !== 'closed'} tapePlacement={craftOpen || !allocation ? 'absent' : phase === 'held' ? 'held' : phase === 'empty' ? 'absent' : 'case'} viewPreset={caseView} craft={craftOpen ? {
-          document: craftDraft, tool: craftTool, color: craftColor, size: craftSize, selectedLayerId: selectedCraftLayerId, stickers,
+          document: craftDraft, surface: craftSurface, tool: craftTool, color: craftColor, size: craftSize, selectedLayerId: selectedCraftLayerId, stickers,
           onDocument: updateCraft, onSelect: setSelectedCraftLayerId
         } : undefined} onToggleCase={() => {
           if (phase === 'closed') act('OPEN', 'latch')
@@ -100,7 +101,7 @@ export function CaseInspector({ album, selectedVolume, onSelectVolume, phase, de
           <span>{t(!allocation ? 'case.digital' : phase === 'held' ? 'case.inHand' : phase === 'open' ? 'case.openState' : phase === 'empty' ? 'case.emptyState' : 'case.closedState')}</span>
           <span>{album.catalog}</span>
         </div>
-        {craftOpen ? <CaseCraftControls document={craftDraft} tool={craftTool} color={craftColor} size={craftSize} selectedLayerId={selectedCraftLayerId} onTool={setCraftTool} onColor={setCraftColor} onSize={setCraftSize} onDocument={updateCraft} onCancel={cancelCraft} onSave={() => {
+        {craftOpen ? <CaseCraftControls document={craftDraft} surface={craftSurface} tool={craftTool} color={craftColor} size={craftSize} selectedLayerId={selectedCraftLayerId} onSurface={(surface) => { setCraftSurface(surface); setSelectedCraftLayerId(null) }} onTool={setCraftTool} onColor={setCraftColor} onSize={setCraftSize} onDocument={updateCraft} onCancel={cancelCraft} onSave={() => {
           const next = { ...(appearancePreview ?? appearanceFor(album)), presetId: 'custom' as const, craft: craftDraft }
           void onUpdateAppearance(album.id, next).then(() => { setCraftOpen(false); setSelectedCraftLayerId(null) })
         }} /> : null}
@@ -157,6 +158,7 @@ export function CaseInspector({ album, selectedVolume, onSelectVolume, phase, de
 
         <AlbumCustomizer album={album} onSave={onUpdateAppearance} onChooseImage={onChooseAppearanceImage} onPreview={setAppearancePreview} onOpenCraft={() => {
           setCaseView('front')
+          setCraftSurface('jcard')
           setCraftTool('marker')
           setSelectedCraftLayerId(null)
           const craft = cloneArtwork(appearancePreview?.craft ?? album.appearance?.craft ?? DEFAULT_CRAFT_ARTWORK)

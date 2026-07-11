@@ -243,7 +243,7 @@ function validArtworkLayer(value: unknown): boolean {
   if (!value || typeof value !== 'object') return false
   const layer = value as Record<string, unknown>
   if (!validShortId(layer.id) || !boundedText(layer.name, 500) || !finite(layer.opacity) || layer.opacity < 0 || layer.opacity > 1 || typeof layer.visible !== 'boolean') return false
-  if (layer.surface !== undefined && !['jcard', 'label-a', 'label-b'].includes(String(layer.surface))) return false
+  if (layer.surface !== undefined && !['jcard', 'case-front', 'label-a', 'label-b'].includes(String(layer.surface))) return false
   if (layer.kind === 'stroke') return ['brush', 'marker', 'eraser'].includes(String(layer.tool)) && validColor(layer.color) && finite(layer.size) && layer.size > 0 && layer.size <= 500 && Array.isArray(layer.points) && layer.points.length <= 200_000 && layer.points.every(finite)
   if (layer.kind === 'text') return boundedText(layer.text, 10_000) && validColor(layer.color) && [layer.fontSize, layer.x, layer.y, layer.rotation].every(finite)
   if (layer.kind === 'image') return boundedText(layer.dataUrl, 20 * 1024 * 1024) && /^data:image\/(?:png|jpeg|webp);base64,/i.test(layer.dataUrl) && [layer.x, layer.y, layer.width, layer.height, layer.rotation].every(finite)

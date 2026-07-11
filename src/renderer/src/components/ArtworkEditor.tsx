@@ -44,7 +44,7 @@ export function ArtworkEditor({ tapeId, title, document, onChange }: ArtworkEdit
   const [textDraft, setTextDraft] = useState(title)
   const [previewUrl, setPreviewUrl] = useState('')
   const [surface, setSurface] = useState<ArtworkSurface>('jcard')
-  const [surfacePreviews, setSurfacePreviews] = useState<Record<ArtworkSurface, string>>({ jcard: '', 'label-a': '', 'label-b': '' })
+  const [surfacePreviews, setSurfacePreviews] = useState<Record<ArtworkSurface, string>>({ jcard: '', 'case-front': '', 'label-a': '', 'label-b': '' })
 
   useEffect(() => {
     setWorking(cloneArtwork(document))
@@ -63,7 +63,7 @@ export function ArtworkEditor({ tapeId, title, document, onChange }: ArtworkEdit
       if (cancelled) return
       setPreviewUrl(canvas.toDataURL('image/png'))
       const previews = {} as Record<ArtworkSurface, string>
-      for (const candidate of ['jcard', 'label-a', 'label-b'] as const) {
+      for (const candidate of ['jcard', 'case-front', 'label-a', 'label-b'] as const) {
         const previewCanvas = window.document.createElement('canvas')
         previewCanvas.width = WIDTH
         previewCanvas.height = HEIGHT
@@ -237,7 +237,7 @@ export function ArtworkEditor({ tapeId, title, document, onChange }: ArtworkEdit
   return (
     <section className="artwork-workspace">
       <div className="artwork-surface-tabs" role="tablist" aria-label="Artwork surface">
-        {([['jcard', 'J-card / case'], ['label-a', 'Side A label'], ['label-b', 'Side B label']] as const).map(([value, label]) => <button key={value} role="tab" aria-selected={surface === value} className={surface === value ? 'active' : ''} onClick={() => { setSurface(value); setSelectedLayerId(null) }}>{label}</button>)}
+        {([['jcard', 'J-card / insert'], ['case-front', 'Clear case'], ['label-a', 'Side A label'], ['label-b', 'Side B label']] as const).map(([value, label]) => <button key={value} role="tab" aria-selected={surface === value} className={surface === value ? 'active' : ''} onClick={() => { setSurface(value); setSelectedLayerId(null) }}>{label}</button>)}
       </div>
       <div className="artwork-toolbar" aria-label="Artwork tools">
         <button className={tool === 'select' ? 'active' : ''} onClick={() => setTool('select')}><MousePointer2 size={14} /> Move</button>
@@ -264,7 +264,7 @@ export function ArtworkEditor({ tapeId, title, document, onChange }: ArtworkEdit
               className="artwork-canvas"
               width={WIDTH}
               height={HEIGHT}
-              aria-label={surface === 'jcard' ? 'Wraparound J-card artwork canvas' : surface === 'label-a' ? 'Side A cassette label artwork canvas' : 'Side B cassette label artwork canvas'}
+              aria-label={surface === 'jcard' ? 'Wraparound J-card artwork canvas' : surface === 'case-front' ? 'Clear cassette case artwork canvas' : surface === 'label-a' ? 'Side A cassette label artwork canvas' : 'Side B cassette label artwork canvas'}
               onPointerDown={beginGesture}
               onPointerMove={continueGesture}
               onPointerUp={finishGesture}
@@ -275,13 +275,13 @@ export function ArtworkEditor({ tapeId, title, document, onChange }: ArtworkEdit
               <span className="guide-spine">SPINE</span>
               <span className="guide-front">FRONT</span>
               <i className="fold-one" /><i className="fold-two" />
-            </div> : <div className="cassette-label-guides" aria-hidden="true"><span>{surface === 'label-a' ? 'SIDE A' : 'SIDE B'}</span><i /><i /><small>SAFE LABEL AREA</small></div>}
+            </div> : surface === 'case-front' ? null : <div className="cassette-label-guides" aria-hidden="true"><span>{surface === 'label-a' ? 'SIDE A' : 'SIDE B'}</span><i /><i /><small>SAFE LABEL AREA</small></div>}
           </div>
-          <p className="artwork-hint">{surface === 'jcard' ? 'Draw across the complete J-card. Dashed lines mark folds and safe areas; they are not printed.' : 'Draw, type, or place images across the cassette label. Reel windows and safe-area guides are not printed.'}</p>
+          <p className="artwork-hint">{surface === 'jcard' ? 'Draw across the complete J-card. Dashed lines mark folds and safe areas; they are not printed.' : surface === 'case-front' ? 'Draw or place stickers directly on the clear outer case.' : 'Draw, type, or place images across the cassette label. Reel windows and safe-area guides are not printed.'}</p>
         </div>
 
         <aside className="artwork-layers">
-          <header><span>LAYERS / {surface === 'jcard' ? 'J-CARD' : surface === 'label-a' ? 'SIDE A' : 'SIDE B'}</span><span>{surfaceLayers.length}</span></header>
+          <header><span>LAYERS / {surface === 'jcard' ? 'J-CARD' : surface === 'case-front' ? 'CLEAR CASE' : surface === 'label-a' ? 'SIDE A' : 'SIDE B'}</span><span>{surfaceLayers.length}</span></header>
           <div className="artwork-add-row">
             <input aria-label="Artwork text" value={textDraft} onChange={(event) => setTextDraft(event.target.value)} />
             <button onClick={addText} aria-label="Add text layer"><Type size={14} /></button>

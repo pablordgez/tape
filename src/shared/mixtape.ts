@@ -1,6 +1,6 @@
 export type MixtapeProfileId = 'C46' | 'C60' | 'C74' | 'C90' | 'C100' | 'C110' | 'C120'
 export type MixtapeSide = 'A' | 'B'
-export type ArtworkSurface = 'jcard' | 'label-a' | 'label-b'
+export type ArtworkSurface = 'jcard' | 'case-front' | 'label-a' | 'label-b'
 
 export interface MixtapeTrackRef {
   trackId: string
