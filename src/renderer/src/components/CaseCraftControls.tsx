@@ -1,9 +1,9 @@
-import { ImagePlus, Minimize2, MousePointer2, PenLine, Save, StickyNote, Trash2, X } from 'lucide-react'
+import { Box, DoorOpen, ImagePlus, Minimize2, MousePointer2, PenLine, Save, StickyNote, Trash2, X } from 'lucide-react'
 import { useRef, useState, type DragEvent } from 'react'
 import type { ArtworkDocument, ArtworkLayer, ArtworkPaperLayer, ArtworkStickerLayer } from '../domain/mixtape'
 import { useStickerStore } from '../store/useStickerStore'
 
-export type CaseCraftTool = 'select' | 'marker' | 'brush' | 'eraser'
+export type CaseCraftTool = 'orbit' | 'select' | 'marker' | 'brush' | 'eraser'
 
 interface CaseCraftControlsProps {
   document: ArtworkDocument
@@ -12,7 +12,9 @@ interface CaseCraftControlsProps {
   color: string
   size: number
   selectedLayerId: string | null
+  isCaseOpen: boolean
   onSurface: (surface: 'jcard' | 'case-front') => void
+  onToggleCase: () => void
   onTool: (tool: CaseCraftTool) => void
   onColor: (color: string) => void
   onSize: (size: number) => void
@@ -21,7 +23,7 @@ interface CaseCraftControlsProps {
   onCancel: () => void
 }
 
-export function CaseCraftControls({ document, surface, tool, color, size, selectedLayerId, onSurface, onTool, onColor, onSize, onDocument, onSave, onCancel }: CaseCraftControlsProps): React.JSX.Element {
+export function CaseCraftControls({ document, surface, tool, color, size, selectedLayerId, isCaseOpen, onSurface, onToggleCase, onTool, onColor, onSize, onDocument, onSave, onCancel }: CaseCraftControlsProps): React.JSX.Element {
   const inputRef = useRef<HTMLInputElement>(null)
   const [collapsed, setCollapsed] = useState(false)
   const stickers = useStickerStore((state) => state.stickers)
@@ -50,6 +52,8 @@ export function CaseCraftControls({ document, surface, tool, color, size, select
       <button role="tab" aria-selected={surface === 'case-front'} className={surface === 'case-front' ? 'active' : ''} onClick={() => onSurface('case-front')}>CLEAR LID</button>
     </div>
     <div className="case-craft-tools" role="toolbar" aria-label="3D craft tools">
+      <button className={tool === 'orbit' ? 'active' : ''} onClick={() => onTool('orbit')}><Box size={13} /> ROTATE VIEW</button>
+      <button onClick={onToggleCase}><DoorOpen size={13} /> {isCaseOpen ? 'CLOSE CASE' : 'OPEN CASE'}</button>
       <button className={tool === 'select' ? 'active' : ''} onClick={() => onTool('select')}><MousePointer2 size={13} /> MOVE</button>
       <button className={tool === 'marker' ? 'active' : ''} onClick={() => onTool('marker')}><PenLine size={13} /> MARKER</button>
       <button className={tool === 'brush' ? 'active' : ''} onClick={() => onTool('brush')}><PenLine size={12} /> PEN</button>

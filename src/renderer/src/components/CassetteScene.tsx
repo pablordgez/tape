@@ -147,6 +147,7 @@ function CraftStrokeSurface({ document: artwork, surface, craft, position, hitRe
       if (!craft) return
       event.stopPropagation()
       if (craft.tool === 'select') { craft.onSelect(null); return }
+      if (craft.tool === 'orbit') return
       if (!event.uv) return
       ;(event.target as unknown as { setPointerCapture: (pointerId: number) => void }).setPointerCapture(event.pointerId)
       const point = [event.uv.x * ARTWORK_WIDTH, (1 - event.uv.y) * ARTWORK_HEIGHT]
@@ -508,15 +509,14 @@ function CaseObject({ album, isOpen, tapePlacement, craft, reducedMotion, onHing
   const artworkTexture = useMemo(() => makeArtworkTexture(album), [album.id, album.title, album.artist, album.catalog, album.artworkUrl, appearance?.primaryColor, appearance?.secondaryColor, appearance?.paperColor, appearance?.customImageUrl, appearance?.imageMode, appearance?.typography, appearance?.wear])
   const jcardSurface = useRef<Mesh>(null)
   const caseFrontSurface = useRef<Mesh>(null)
-  const draggingLayer = useRef<string | null>(null)
+  const draggingBase = useRef<ArtworkDocument | null>(null)
+  const draggingLayer = useRef<ArtworkPaperLayer | ArtworkStickerLayer | null>(null)
   const { camera, gl, raycaster } = useThree()
   useEffect(() => () => artworkTexture.dispose(), [artworkTexture])
 
   const movePhysicalLayer = (event: CraftPointerEvent): void => {
-    const layerId = draggingLayer.current
-    if (!craft || !layerId) return
-    const layer = craft.document.layers.find((candidate) => candidate.id === layerId)
-    if (!layer || (layer.kind !== 'paper' && layer.kind !== 'sticker')) return
+    const layer = draggingLayer.current
+    if (!craft || !layer) return
     const surface = layer.surface === 'case-front' ? caseFrontSurface.current : jcardSurface.current
     if (!surface) return
     raycaster.ray.copy(event.ray)
@@ -524,11 +524,33 @@ function CaseObject({ album, isOpen, tapePlacement, craft, reducedMotion, onHing
     if (!hit?.uv) return
     const centerX = hit.uv.x * ARTWORK_WIDTH
     const centerY = (1 - hit.uv.y) * ARTWORK_HEIGHT
-    craft.onDocument({ ...craft.document, layers: craft.document.layers.map((candidate) => candidate.id === layerId && (candidate.kind === 'paper' || candidate.kind === 'sticker') ? {
-      ...candidate,
-      x: Math.max(-candidate.width / 2, Math.min(ARTWORK_WIDTH - candidate.width / 2, centerX - candidate.width / 2)),
-      y: Math.max(-candidate.height / 2, Math.min(ARTWORK_HEIGHT - candidate.height / 2, centerY - candidate.height / 2))
-    } : candidate) })
+    const moved = {
+      ...layer,
+      x: Math.max(-layer.width / 2, Math.min(ARTWORK_WIDTH - layer.width / 2, centerX - layer.width / 2)),
+      y: Math.max(-layer.height / 2, Math.min(ARTWORK_HEIGHT - layer.height / 2, centerY - layer.height / 2))
+    } as ArtworkPaperLayer | ArtworkStickerLayer
+    draggingLayer.current = moved
+    const transform = layerTransform(moved, moved.surface === 'case-front' ? .115 : CASE_SURFACE_Z)
+    event.eventObject.position.set(...transform.position)
+  }
+
+  const startPhysicalLayer = (event: CraftPointerEvent, layer: ArtworkPaperLayer | ArtworkStickerLayer): void => {
+    if (!craft) return
+    event.stopPropagation()
+    ;(event.target as unknown as { setPointerCapture: (pointerId: number) => void }).setPointerCapture(event.pointerId)
+    draggingBase.current = craft.document
+    draggingLayer.current = { ...layer }
+    craft.onSelect(layer.id)
+  }
+
+  const finishPhysicalLayer = (event: CraftPointerEvent): void => {
+    ;(event.target as unknown as { releasePointerCapture: (pointerId: number) => void }).releasePointerCapture(event.pointerId)
+    const base = draggingBase.current
+    const moved = draggingLayer.current
+    draggingBase.current = null
+    draggingLayer.current = null
+    if (!craft || !base || !moved) return
+    craft.onDocument({ ...base, layers: base.layers.map((candidate) => candidate.id === moved.id ? moved : candidate) })
   }
 
   useEffect(() => {
@@ -574,13 +596,13 @@ function CaseObject({ album, isOpen, tapePlacement, craft, reducedMotion, onHing
         <mesh position={[-2.26, 0, 0.48]} castShadow><boxGeometry args={[0.26, 2.96, 0.3]} /><meshPhysicalMaterial color="#bfc0bb" transparent opacity={0.68} roughness={0.24} transmission={0.22} /></mesh>
         {[-0.72, 0.72].map((y) => <mesh key={`tray-latch-${y}`} position={[2.18, y, 0.58]}><boxGeometry args={[0.3, 0.28, 0.14]} /><meshStandardMaterial color="#d8d6cf" transparent opacity={0.72} roughness={0.28} /></mesh>)}
       </group>
-      {(craft?.document ?? album.appearance?.craft)?.layers.filter((layer) => (layer.surface ?? 'jcard') === 'jcard' && layer.visible && (layer.kind === 'paper' || layer.kind === 'sticker')).map((layer) => {
+      {(craft?.document ?? album.appearance?.craft)?.layers.filter((layer): layer is ArtworkPaperLayer | ArtworkStickerLayer => (layer.surface ?? 'jcard') === 'jcard' && layer.visible && (layer.kind === 'paper' || layer.kind === 'sticker')).map((layer) => {
         const handlers = {
           selected: craft?.selectedLayerId === layer.id,
           interactive: craft?.tool === 'select' && craft.surface === 'jcard',
-          onPointerDown: (event: CraftPointerEvent) => { if (!craft) return; event.stopPropagation(); (event.target as unknown as { setPointerCapture: (pointerId: number) => void }).setPointerCapture(event.pointerId); draggingLayer.current = layer.id; craft.onSelect(layer.id) },
+          onPointerDown: (event: CraftPointerEvent) => startPhysicalLayer(event, layer),
           onPointerMove: movePhysicalLayer,
-          onPointerUp: (event: CraftPointerEvent) => { (event.target as unknown as { releasePointerCapture: (pointerId: number) => void }).releasePointerCapture(event.pointerId); draggingLayer.current = null }
+          onPointerUp: finishPhysicalLayer
         }
         if (layer.kind === 'paper') return <PhysicalPaper key={layer.id} layer={layer} {...handlers} />
         if (layer.kind === 'sticker') return <PhysicalSticker key={layer.id} layer={layer} {...handlers} />
@@ -589,14 +611,14 @@ function CaseObject({ album, isOpen, tapePlacement, craft, reducedMotion, onHing
       {tapePlacement !== 'absent' ? <CassetteBody album={album} placement={tapePlacement} reducedMotion={reducedMotion} onMotion={onTapeMotion} /> : null}
       <HingedLid isOpen={isOpen} reducedMotion={reducedMotion} onState={onHingeState} onToggle={onToggleCase} onAngle={onHingeAngle}>
         <CraftStrokeSurface document={craft?.document ?? album.appearance?.craft ?? EMPTY_CRAFT} surface="case-front" craft={craft} position={[0, 0, .105]} hitRef={caseFrontSurface} />
-        {(craft?.document ?? album.appearance?.craft)?.layers.filter((layer) => layer.surface === 'case-front' && layer.visible && (layer.kind === 'paper' || layer.kind === 'sticker')).map((layer) => {
+        {(craft?.document ?? album.appearance?.craft)?.layers.filter((layer): layer is ArtworkPaperLayer | ArtworkStickerLayer => layer.surface === 'case-front' && layer.visible && (layer.kind === 'paper' || layer.kind === 'sticker')).map((layer) => {
           const handlers = {
             selected: craft?.selectedLayerId === layer.id,
             interactive: craft?.tool === 'select' && craft.surface === 'case-front',
             surfaceZ: .115,
-            onPointerDown: (event: CraftPointerEvent) => { if (!craft) return; event.stopPropagation(); (event.target as unknown as { setPointerCapture: (pointerId: number) => void }).setPointerCapture(event.pointerId); draggingLayer.current = layer.id; craft.onSelect(layer.id) },
+            onPointerDown: (event: CraftPointerEvent) => startPhysicalLayer(event, layer),
             onPointerMove: movePhysicalLayer,
-            onPointerUp: (event: CraftPointerEvent) => { (event.target as unknown as { releasePointerCapture: (pointerId: number) => void }).releasePointerCapture(event.pointerId); draggingLayer.current = null }
+            onPointerUp: finishPhysicalLayer
           }
           if (layer.kind === 'paper') return <PhysicalPaper key={layer.id} layer={layer} {...handlers} />
           if (layer.kind === 'sticker') return <PhysicalSticker key={layer.id} layer={layer} {...handlers} />
@@ -628,10 +650,10 @@ export function CassetteScene(props: CassetteSceneProps): React.JSX.Element {
           </Physics>
         </Suspense>
         {!lowGraphics ? <ContactShadows position={[0, -3.25, 0]} opacity={0.56} scale={10} blur={2.6} far={6} /> : null}
-        <OrbitControls makeDefault enabled={!props.craft} enableDamping dampingFactor={0.07} enablePan={false} minDistance={4.6} maxDistance={24} minPolarAngle={0.05} maxPolarAngle={Math.PI - 0.05} />
+        <OrbitControls makeDefault enabled={!props.craft || props.craft.tool === 'orbit'} enableDamping dampingFactor={0.07} enablePan={false} minDistance={4.6} maxDistance={24} minPolarAngle={0.05} maxPolarAngle={Math.PI - 0.05} />
         <CameraPreset view={props.viewPreset ?? 'front'} isOpen={props.isOpen} reducedMotion={reducedMotion} />
       </Canvas>
-      <span className="drag-hint">{props.craft ? 'DRAW ON THE CASE · DRAG PAPER OR STICKERS HERE' : t('case.dragHint')}</span>
+      <span className="drag-hint">{props.craft ? props.craft.tool === 'orbit' ? 'DRAG TO ROTATE · SCROLL TO ZOOM' : 'DRAW ON THE SELECTED SURFACE · MOVE COMMITS ON RELEASE' : t('case.dragHint')}</span>
     </div>
   )
 }

@@ -51,7 +51,7 @@ export function AlbumCustomizer({ album, onSave, onChooseImage, onPreview, onOpe
   const saveCasePreset = useTapeStore((state) => state.saveCasePreset)
   useEffect(() => setDraft(appearanceFor(album)), [album])
   useEffect(() => {
-    if (craftOverride) setDraft((current) => current.craft === craftOverride ? current : ({ ...current, craft: craftOverride }))
+    setDraft((current) => current.craft === craftOverride ? current : ({ ...current, craft: craftOverride }))
   }, [craftOverride])
   useEffect(() => onPreview(draft), [draft, onPreview])
 
