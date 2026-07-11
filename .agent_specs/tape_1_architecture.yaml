@@ -1,0 +1,174 @@
+metadata:
+  project: tape
+  version: 1
+  status: approved_direction
+  input: .agent_specs/tape_1_requirements_draft.md
+
+decision_summary:
+  architecture: Electron renderer and main process with a supervised Rust audio/library sidecar
+  rationale: Consistent Chromium rendering across desktop platforms is more important than installer size for this 3D, canvas, and shader-heavy product.
+  data_posture: Local-first, single-user, read-only source library
+
+recommended_architecture:
+  style: Modular desktop application with renderer, privileged main process, and native media service
+  process_boundaries:
+    renderer:
+      responsibilities: [UI, 2D library, 3D scenes, drawing editor, visualizers, accessible controls]
+      privileges: No direct filesystem, shell, or network access
+    electron_main:
+      responsibilities: [window lifecycle, validated IPC, file dialogs, updater, sidecar supervision]
+      privileges: Broker only explicitly supported operations
+    rust_media_service:
+      responsibilities: [scan, metadata, database, decode, output, DSP, tape allocation, analysis frames]
+      privileges: Access only user-selected library roots and application data
+  communication:
+    control: Versioned length-prefixed MessagePack requests/events over local pipes
+    analysis: Bounded binary frames containing waveform, FFT bins, RMS, peaks, and stereo phase at a capped rate
+    rule: PCM audio never crosses into the renderer
+
+stack:
+  desktop: Electron
+  renderer: [React, TypeScript, Vite]
+  state: [XState for deck/transport machines, Zustand for view and editor state]
+  three_d: [Three.js, React Three Fiber, Drei, Rapier]
+  drawing: Konva canvas with a serializable layered document model
+  styling: CSS custom properties and component-scoped styles
+  native: Rust
+  decode: Bundled LGPL-compatible FFmpeg libraries behind a narrow Rust adapter
+  output: CPAL with platform backends for WASAPI, CoreAudio, ALSA, and PipeWire where available
+  analysis: rustfft plus native peak/RMS/phase analysis
+  metadata: Lofty plus decoder-container fallbacks
+  database: SQLite in WAL mode with versioned migrations
+  networking: Rust HTTP client used only by approved provider adapters
+  tests: [Vitest, React Testing Library, Playwright, cargo test, property tests]
+
+major_components:
+  library_indexer:
+    behavior: Background initial scan, filesystem watch, startup reconciliation, stable file identity, and missing-file repair
+  album_grouper:
+    behavior: Metadata-first grouping with folder fallback and an ambiguity review queue
+  cassette_allocator:
+    behavior: Pure deterministic service that selects standard tape profiles and track-boundary side splits
+  media_transport:
+    behavior: Decode, buffer, seek, gapless transition, output-device negotiation, and transport clock ownership
+  cassette_dsp:
+    behavior: Optional real-time presets and parameters with a true clean bypass path
+  analysis_bus:
+    behavior: Produces bounded visualizer frames after the selected clean/DSP tap point
+  physical_state_machine:
+    behavior: Separates canonical deck state from animation and physics so visual failure cannot corrupt playback state
+  asset_pipeline:
+    behavior: Imports images, extracts embedded art, creates thumbnails, stores editable artwork documents, and produces 3D textures
+  enrichment_adapters:
+    behavior: Opt-in MusicBrainz lookup and Cover Art Archive retrieval with caching, throttling, provenance, and approval
+
+interfaces:
+  renderer_commands:
+    - library.addRoots
+    - library.scan
+    - library.resolveGrouping
+    - cassette.createFromAlbum
+    - cassette.saveMixtape
+    - cassette.updateArtwork
+    - deck.insert
+    - deck.eject
+    - transport.play
+    - transport.pause
+    - transport.stop
+    - transport.seek
+    - recording.arm
+    - recording.stop
+    - enrichment.search
+    - enrichment.applyApproved
+  renderer_events:
+    - library.scanProgress
+    - library.changed
+    - transport.state
+    - deck.state
+    - recording.capacity
+    - analysis.frame
+    - output.deviceChanged
+    - error.userActionRequired
+  compatibility_rule: Every message includes protocolVersion, requestId where applicable, and a typed error code.
+
+data_modeling:
+  entities:
+    LibraryRoot: Selected directory and watch/reconcile state
+    MediaFile: Immutable path identity, fingerprint, technical properties, and availability
+    Track: Normalized metadata linked to one MediaFile
+    Album: Grouping and user-approved overrides
+    Cassette: Tape profile, kind, volume, sides, appearance, and source album or mixtape
+    CassetteTrack: Track reference, side, order, start offset, and padding
+    ArtworkDocument: Versioned layers, images, strokes, text, and generated texture references
+    DeckPreset: Model identifier, supported hardware behavior, cosmetics, DSP defaults, and accessibility overrides
+    ProviderMatch: Provider IDs, confidence, provenance, cached payload, and approval state
+  invariants:
+    - Source media is never mutated.
+    - CassetteTrack duration never exceeds its side boundary.
+    - Playback state is authoritative in the Rust service.
+    - User art and overrides survive rescans and missing files.
+
+integrations:
+  musicbrainz:
+    mode: Opt-in metadata search with identifiable user agent, throttling, and cache
+  cover_art_archive:
+    mode: Opt-in artwork retrieval after a candidate match
+  future_provider_contract:
+    rule: Providers implement search, fetch, attribution, rate-limit, cache, and cancellation interfaces; no provider may write source tags.
+
+deployment_topology:
+  windows: Signed installer plus per-architecture Rust sidecar and decoder libraries
+  macos: Signed and notarized universal or paired Intel/Apple Silicon builds
+  linux: AppImage and Flatpak first, with native package artifacts where CI support is reliable
+  updates: Signed release manifest, staged rollout, rollback-capable database migrations
+
+security_dependencies:
+  electron:
+    - contextIsolation enabled
+    - sandbox enabled
+    - nodeIntegration disabled in renderer
+    - strict Content Security Policy
+    - validated allowlisted IPC bridge
+  filesystem:
+    - canonicalize and constrain access to selected roots and app-data directories
+    - reject path traversal and symlink escape during brokered writes
+  network:
+    - disabled for enrichment until opt-in
+    - TLS only and provider-domain allowlist
+  supply_chain:
+    - lock dependencies, generate SBOM/notices, scan installers, and review FFmpeg configuration and licenses
+
+observability:
+  telemetry: Off by default
+  local_logs: Structured rotating logs with path and personal metadata redaction
+  diagnostics: Explicit user-exported bundle containing versions, devices, crash data, and redacted logs
+
+scalability_and_performance:
+  library: Indexed queries, virtualized collection views, lazy thumbnails, and incremental scans for at least 50000 tracks
+  audio: Dedicated real-time callback, bounded decode buffers, no scan work on audio threads
+  rendering: Asset LOD, texture budgets, instanced shelf geometry, and independent physics/visualizer quality controls
+  resilience: WAL database, transactional migrations, resumable jobs, and sidecar restart with playback error recovery
+
+alternatives_considered:
+  tauri_rust:
+    benefits: Smaller application and direct Rust integration
+    rejected_because: System webview differences increase the test burden for WebGL, canvas, and shader consistency.
+  qt_qml_cpp:
+    benefits: Traditional native stack and mature platform APIs
+    rejected_because: Higher delivery cost for the desired web-style drawing tools, shader presets, and rapid UI customization.
+
+risks:
+  - risk: Bundled multimedia codec licensing or patent obligations
+    mitigation: Ship an audited LGPL-compatible configuration, notices, relinking path where required, and legal review before release.
+  - risk: Native sidecar and Electron packaging across architectures
+    mitigation: Build and smoke-test artifacts on native CI runners for every supported target.
+  - risk: Physics or visualizers interfere with audio
+    mitigation: Hard process/thread separation, bounded queues, and automatic graphics degradation.
+  - risk: Database or cache growth
+    mitigation: Cache quotas, deduplication, thumbnail policies, and user-visible cleanup controls.
+
+migration_or_adoption_notes:
+  - Start with a vertical slice containing scan, one album cassette, one deck, and clean playback while retaining the final interfaces.
+  - Add customization, recording, DSP, enrichment, and visualizers behind internal feature flags; the public v1 gate still requires all specified features.
+  - Version database, artwork document, and IPC schemas from the first commit.
+

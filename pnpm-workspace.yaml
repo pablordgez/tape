@@ -1,0 +1,8 @@
+allowBuilds:
+  electron: true
+  electron-winstaller: true
+  esbuild: true
+  ffmpeg-static: true
+  sharp: true
+minimumReleaseAgeExclude:
+  - lucide-react@1.24.0
