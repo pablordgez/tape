@@ -134,7 +134,7 @@ export function SettingsView({ roots, onRescan, onRemoveRoot }: SettingsViewProp
         <button className="replay-onboarding" onClick={() => useTapeStore.getState().startOnboarding()}><span><strong>{t('settings.replay')}</strong><small>{t('settings.replayDetail')}</small></span><span>{t('settings.start')}</span></button>
       </section>
 
-      <section className="settings-panel">
+      <section className="settings-panel playback-hardware-settings">
         <h2>{t('settings.playback')}</h2>
         <div className="output-device-setting">
           <span><strong>{t('settings.audioOutput')}</strong><small>{t('settings.audioOutputDetail')}</small></span>
