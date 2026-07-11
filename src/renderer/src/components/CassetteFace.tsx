@@ -10,9 +10,11 @@ interface CassetteFaceProps {
   volume?: number
   spinning?: boolean
   compact?: boolean
+  title?: string
+  artist?: string
 }
 
-export function CassetteFace({ album, side = 'A', profile, volume = 1, spinning = false, compact = false }: CassetteFaceProps): React.JSX.Element {
+export function CassetteFace({ album, side = 'A', profile, volume = 1, spinning = false, compact = false, title, artist }: CassetteFaceProps): React.JSX.Element {
   const canvas = useRef<HTMLCanvasElement>(null)
   const palette = album.appearance ? [album.appearance.primaryColor, album.appearance.secondaryColor, album.appearance.paperColor] : album.palette
   useEffect(() => {
@@ -25,7 +27,7 @@ export function CassetteFace({ album, side = 'A', profile, volume = 1, spinning 
     <span className="cassette-face-ridge" />
     <div className="cassette-face-label">
       {album.appearance?.craft ? <canvas ref={canvas} width="1000" height="460" /> : null}
-      <span className="cassette-face-copy"><small>{album.artist}</small><strong>{album.title}{volume > 1 ? ` · VOL. ${volume}` : ''}</strong><em>{profile} · SIDE {side}</em></span>
+      <span className="cassette-face-copy"><small>{artist ?? album.artist}</small><strong>{title ?? album.title}{volume > 1 ? ` · VOL. ${volume}` : ''}</strong><em>{profile} · SIDE {side}</em></span>
     </div>
     <div className="cassette-face-reels"><i className={spinning ? 'is-spinning' : ''} /><span /><i className={spinning ? 'is-spinning reverse' : ''} /></div>
     <div className="cassette-face-window"><span /></div>

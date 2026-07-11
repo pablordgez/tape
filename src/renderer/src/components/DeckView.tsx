@@ -11,6 +11,7 @@ import type { DeckModel } from '../store/useTapeStore'
 import { useI18n } from '../i18n'
 import { Oscilloscope, VuMeters } from './AudioVisualizers'
 import { VisualizerWorkspace } from './VisualizerWorkspace'
+import { CassetteFace } from './CassetteFace'
 
 type TransportState = 'stopped' | 'playing' | 'paused'
 type DeckEvent = 'PLAY' | 'PAUSE' | 'STOP' | 'EJECT' | 'FLIP'
@@ -334,19 +335,10 @@ export function DeckView({ album, volume = 1, side, transport, model, doorOpen, 
 
         <div className="deck-main">
           <div className="tape-well">
+            <div className="deck-cassette-seat">
+              <CassetteFace album={album} side={side} profile={recordingTape?.profileId ?? allocation.profile.id} volume={allocation.volume} spinning={transport === 'playing'} compact title={recordingTape?.title} artist={recordingTape ? 'HANDMADE MIXTAPE' : undefined} />
+            </div>
             <div className={`well-door${doorOpen ? ' is-open' : ''}`}>
-              <div className="loaded-tape">
-                <div className="tape-label-mini">
-                  <span>{recordingTape ? 'HANDMADE MIXTAPE' : album.artist}</span>
-                  <strong>{recordingTape?.title ?? `${album.title}${allocation.volumeCount > 1 ? ` · VOL. ${allocation.volume}` : ''}`}</strong>
-                  <span>{recordingTape?.profileId ?? allocation.profile.id} · SIDE {side}</span>
-                </div>
-                <div className="reel-row">
-                  <span className={`reel${transport === 'playing' ? ' is-spinning' : ''}`} />
-                  <span className="tape-window-line" />
-                  <span className={`reel${transport === 'playing' ? ' is-spinning reverse' : ''}`} />
-                </div>
-              </div>
               <span className="door-reflection" aria-hidden="true" />
             </div>
             {doorOpen ? <button className="door-close-control" onClick={() => { const state = useTapeStore.getState(); if (state.foleyEnabled) playFoley('latch', state.foleyVolume); onDoorClose() }}>Close deck door</button> : null}

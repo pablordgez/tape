@@ -939,15 +939,20 @@ p {
 
 .tape-well {
   position: relative;
+  display: grid;
+  min-height: 305px;
   padding: 36px;
   border-right: 1px solid #4b4a44;
+  place-items: center;
   background: linear-gradient(145deg, #3c3b36, #1c1c19);
 }
 
 .well-door {
-  position: relative;
+  position: absolute;
+  z-index: 2;
+  inset: 36px;
   display: grid;
-  min-height: 235px;
+  min-height: 0;
   padding: 25px;
   overflow: hidden;
   border: 6px solid #181815;
@@ -958,6 +963,8 @@ p {
   transform-origin: center bottom;
   transition: transform 360ms cubic-bezier(0.2, 0.76, 0.24, 1), filter 260ms ease;
 }
+
+.deck-cassette-seat { position: relative; z-index: 1; width: min(100%, 385px); filter: drop-shadow(0 14px 19px rgba(0,0,0,.65)); transform: translateZ(0); }
 
 .well-door.is-open {
   filter: brightness(0.82);
