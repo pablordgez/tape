@@ -43,6 +43,8 @@ const CLOSED_ANGLE = 0
 const CASE_WIDTH = 4.42
 const CASE_HEIGHT = 2.68
 const CASE_SURFACE_Z = 0.42
+const LID_EXTERIOR_SURFACE_Z = 0.12
+const LID_EXTERIOR_DECOR_Z = 0.14
 const EMPTY_CRAFT: ArtworkDocument = { version: 2, background: '#ffffff', transparent: true, layers: [] }
 const craftLayerId = (): string => globalThis.crypto?.randomUUID?.() ?? `craft-${Date.now()}-${Math.random().toString(16).slice(2)}`
 
@@ -530,7 +532,7 @@ function CaseObject({ album, isOpen, tapePlacement, craft, reducedMotion, onHing
       y: Math.max(-layer.height / 2, Math.min(ARTWORK_HEIGHT - layer.height / 2, centerY - layer.height / 2))
     } as ArtworkPaperLayer | ArtworkStickerLayer
     draggingLayer.current = moved
-    const transform = layerTransform(moved, moved.surface === 'case-front' ? .115 : CASE_SURFACE_Z)
+    const transform = layerTransform(moved, moved.surface === 'case-front' ? LID_EXTERIOR_DECOR_Z : CASE_SURFACE_Z)
     event.eventObject.position.set(...transform.position)
   }
 
@@ -610,12 +612,12 @@ function CaseObject({ album, isOpen, tapePlacement, craft, reducedMotion, onHing
       })}
       {tapePlacement !== 'absent' ? <CassetteBody album={album} placement={tapePlacement} reducedMotion={reducedMotion} onMotion={onTapeMotion} /> : null}
       <HingedLid isOpen={isOpen} reducedMotion={reducedMotion} onState={onHingeState} onToggle={onToggleCase} onAngle={onHingeAngle}>
-        <CraftStrokeSurface document={craft?.document ?? album.appearance?.craft ?? EMPTY_CRAFT} surface="case-front" craft={craft} position={[0, 0, .105]} hitRef={caseFrontSurface} />
+        <CraftStrokeSurface document={craft?.document ?? album.appearance?.craft ?? EMPTY_CRAFT} surface="case-front" craft={craft} position={[0, 0, LID_EXTERIOR_SURFACE_Z]} hitRef={caseFrontSurface} />
         {(craft?.document ?? album.appearance?.craft)?.layers.filter((layer): layer is ArtworkPaperLayer | ArtworkStickerLayer => layer.surface === 'case-front' && layer.visible && (layer.kind === 'paper' || layer.kind === 'sticker')).map((layer) => {
           const handlers = {
             selected: craft?.selectedLayerId === layer.id,
             interactive: craft?.tool === 'select' && craft.surface === 'case-front',
-            surfaceZ: .115,
+            surfaceZ: LID_EXTERIOR_DECOR_Z,
             onPointerDown: (event: CraftPointerEvent) => startPhysicalLayer(event, layer),
             onPointerMove: movePhysicalLayer,
             onPointerUp: finishPhysicalLayer
