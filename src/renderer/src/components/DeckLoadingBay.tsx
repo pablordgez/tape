@@ -1,8 +1,10 @@
-import { CassetteTape, DoorOpen, Hand } from 'lucide-react'
+import { DoorOpen, Hand } from 'lucide-react'
 import { playFoley } from '../audio/foley'
 import type { Album } from '../data/albums'
 import { useTapeStore } from '../store/useTapeStore'
 import { useI18n } from '../i18n'
+import { allocateAlbum } from '../domain/cassette'
+import { CassetteFace } from './CassetteFace'
 
 interface DeckLoadingBayProps {
   album: Album
@@ -19,6 +21,7 @@ export function DeckLoadingBay({ album, volume = 1, doorOpen, onOpenDoor, onClos
     const state = useTapeStore.getState()
     if (state.foleyEnabled) playFoley(kind, state.foleyVolume)
   }
+  const allocation = allocateAlbum(album.tracks)[volume - 1]
 
   return (
     <main className="loading-bay" data-door-state={doorOpen ? 'open' : 'closed'}>
@@ -40,8 +43,7 @@ export function DeckLoadingBay({ album, volume = 1, doorOpen, onOpenDoor, onClos
           disabled={!doorOpen}
           onClick={() => { foley('plastic'); onPlaceTape() }}
         >
-          <CassetteTape size={24} />
-          <span><small>{album.artist}</small><strong>{album.title}{volume > 1 ? ` · VOL. ${volume}` : ''}</strong><em>{album.catalog}</em></span>
+          <CassetteFace album={album} profile={allocation?.profile.id ?? 'TAPE'} volume={volume} />
         </button>
       </section>
 
