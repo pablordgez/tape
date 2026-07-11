@@ -15,20 +15,30 @@ export function Oscilloscope(): React.JSX.Element {
     const left = new Float32Array(leftAnalyser.fftSize)
     const right = new Float32Array(rightAnalyser.fftSize)
     let lastRevision = -1
+    let lastWidth = 0
+    let lastHeight = 0
     let frame = 0
 
     const draw = (): void => {
       const ratio = Math.min(window.devicePixelRatio, 2)
       const width = Math.max(1, Math.floor(canvas.clientWidth * ratio))
       const height = Math.max(1, Math.floor(canvas.clientHeight * ratio))
-      if (canvas.width !== width || canvas.height !== height) {
+      const resized = canvas.width !== width || canvas.height !== height
+      if (resized) {
         canvas.width = width
         canvas.height = height
       }
-      if (leftAnalyser.revision !== lastRevision) {
+      const revision = leftAnalyser.revision
+      if (!resized && revision === lastRevision && width === lastWidth && height === lastHeight) {
+        frame = window.requestAnimationFrame(draw)
+        return
+      }
+      lastWidth = width
+      lastHeight = height
+      if (revision !== lastRevision) {
         leftAnalyser.getFloatTimeDomainData(left)
         rightAnalyser.getFloatTimeDomainData(right)
-        lastRevision = leftAnalyser.revision
+        lastRevision = revision
       }
       context.clearRect(0, 0, width, height)
       context.strokeStyle = 'rgba(185, 145, 104, .12)'
@@ -41,9 +51,6 @@ export function Oscilloscope(): React.JSX.Element {
       }
       context.stroke()
       context.strokeStyle = safeVisualizers ? '#b99168' : '#dd8b4d'
-      context.lineWidth = ratio * 1.3
-      context.shadowColor = safeVisualizers ? 'transparent' : 'rgba(221, 139, 77, 0.55)'
-      context.shadowBlur = safeVisualizers ? 0 : 5 * ratio
       const drawChannel = (samples: Float32Array, center: number, color: string): void => {
         context.strokeStyle = color
         context.beginPath()
@@ -56,11 +63,17 @@ export function Oscilloscope(): React.JSX.Element {
           if (index === 0) context.moveTo(x, y)
           else context.lineTo(x, y)
         }
+        if (!safeVisualizers) {
+          context.globalAlpha = .2
+          context.lineWidth = ratio * 3
+          context.stroke()
+        }
+        context.globalAlpha = 1
+        context.lineWidth = ratio * 1.3
         context.stroke()
       }
       drawChannel(left, 0.27, safeVisualizers ? '#b99168' : '#dd8b4d')
       drawChannel(right, 0.73, safeVisualizers ? '#a58a70' : '#ffd078')
-      context.shadowBlur = 0
       context.fillStyle = safeVisualizers ? '#8d7960' : '#dd8b4d'
       context.fillRect(width * .5 - ratio, 0, ratio * 2, height)
       frame = window.requestAnimationFrame(draw)

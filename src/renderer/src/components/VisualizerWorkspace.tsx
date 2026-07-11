@@ -85,16 +85,21 @@ function FullOscilloscope(): React.JSX.Element {
   const left = useRef<Float32Array<ArrayBuffer> | null>(null)
   const right = useRef<Float32Array<ArrayBuffer> | null>(null)
   const lastRevision = useRef(-1)
+  const lastPaintKey = useRef('')
   const ref = useAnimation((canvas) => {
     const fit = fitCanvas(canvas)
     if (!fit || !leftAnalyser || !rightAnalyser) return
     left.current ??= new Float32Array(leftAnalyser.fftSize)
     right.current ??= new Float32Array(rightAnalyser.fftSize)
     const { context, width, height, ratio } = fit
-    if (leftAnalyser.revision !== lastRevision.current) {
+    const revision = leftAnalyser.revision
+    const paintKey = `${revision}:${width}:${height}:${safe}:${palette.primary}:${palette.secondary}:${intensity}`
+    if (paintKey === lastPaintKey.current) return
+    lastPaintKey.current = paintKey
+    if (revision !== lastRevision.current) {
       leftAnalyser.getFloatTimeDomainData(left.current)
       rightAnalyser.getFloatTimeDomainData(right.current)
-      lastRevision.current = leftAnalyser.revision
+      lastRevision.current = revision
     }
     context.fillStyle = '#080a08'
     context.fillRect(0, 0, width, height)
@@ -112,9 +117,6 @@ function FullOscilloscope(): React.JSX.Element {
     }
     const drawChannel = (samples: Float32Array, center: number, color: string, label: string): void => {
       context.strokeStyle = color
-      context.lineWidth = Math.max(1, 1.15 * ratio)
-      context.shadowColor = safe ? 'transparent' : color
-      context.shadowBlur = safe ? 0 : 7 * intensity * ratio
       context.beginPath()
       const visibleSamples = samples.length
       const sampleStart = 0
@@ -125,8 +127,14 @@ function FullOscilloscope(): React.JSX.Element {
         if (index === 0) context.moveTo(x, y)
         else context.lineTo(x, y)
       }
+      if (!safe) {
+        context.globalAlpha = .2 * intensity
+        context.lineWidth = Math.max(2, 3.2 * ratio)
+        context.stroke()
+      }
+      context.globalAlpha = 1
+      context.lineWidth = Math.max(1, 1.15 * ratio)
       context.stroke()
-      context.shadowBlur = 0
       context.fillStyle = color
       context.font = `${11 * ratio}px IBM Plex Mono`
       context.fillText(label, 9 * ratio, (center - 0.17) * height)
