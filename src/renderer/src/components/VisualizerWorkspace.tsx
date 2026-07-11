@@ -34,13 +34,14 @@ const VISUALIZER_PALETTES: Record<VisualizerPalette, { label: string; primary: s
   ultraviolet: { label: 'Ultraviolet', primary: '#d78cff', secondary: '#ff6c9e', primaryRgb: [0.67, 0.2, 1], secondaryRgb: [1, 0.14, 0.42], hue: 282 }
 }
 
-function useVisualizerSettings(): { safe: boolean; staticBackground: boolean; palette: (typeof VISUALIZER_PALETTES)[VisualizerPalette]; intensity: number; fps: VisualizerFps } {
+function useVisualizerSettings(): { safe: boolean; staticBackground: boolean; palette: (typeof VISUALIZER_PALETTES)[VisualizerPalette]; intensity: number; scopeZoom: number; fps: VisualizerFps } {
   const safe = useTapeStore((state) => state.safeVisualizers)
   const paletteName = useTapeStore((state) => state.visualizerPalette)
   const intensity = useTapeStore((state) => state.visualizerIntensity)
+  const scopeZoom = useTapeStore((state) => state.scopeZoom)
   const fps = useTapeStore((state) => state.visualizerFps)
   const staticBackground = useTapeStore((state) => state.visualizerStaticBackground)
-  return { safe, staticBackground, palette: VISUALIZER_PALETTES[paletteName], intensity: safe ? Math.min(intensity, 0.58) : intensity, fps: safe ? Math.min(fps, 30) as VisualizerFps : fps }
+  return { safe, staticBackground, palette: VISUALIZER_PALETTES[paletteName], intensity: safe ? Math.min(intensity, 0.58) : intensity, scopeZoom, fps: safe ? Math.min(fps, 30) as VisualizerFps : fps }
 }
 
 function fitCanvas(canvas: HTMLCanvasElement): { context: CanvasRenderingContext2D; width: number; height: number; ratio: number } | null {
@@ -81,7 +82,7 @@ function useAnimation(draw: (canvas: HTMLCanvasElement) => void, dependencies: r
 
 function FullOscilloscope(): React.JSX.Element {
   const { leftAnalyser, rightAnalyser } = useAudioEngine()
-  const { safe, palette, intensity, fps } = useVisualizerSettings()
+  const { safe, palette, intensity, scopeZoom, fps } = useVisualizerSettings()
   const left = useRef<Float32Array<ArrayBuffer> | null>(null)
   const right = useRef<Float32Array<ArrayBuffer> | null>(null)
   const lastRevision = useRef(-1)
@@ -93,7 +94,7 @@ function FullOscilloscope(): React.JSX.Element {
     right.current ??= new Float32Array(rightAnalyser.fftSize)
     const { context, width, height, ratio } = fit
     const revision = leftAnalyser.revision
-    const paintKey = `${revision}:${width}:${height}:${safe}:${palette.primary}:${palette.secondary}:${intensity}`
+    const paintKey = `${revision}:${width}:${height}:${safe}:${palette.primary}:${palette.secondary}:${intensity}:${scopeZoom}`
     if (paintKey === lastPaintKey.current) return
     lastPaintKey.current = paintKey
     if (revision !== lastRevision.current) {
@@ -118,8 +119,8 @@ function FullOscilloscope(): React.JSX.Element {
     const drawChannel = (samples: Float32Array, center: number, color: string, label: string): void => {
       context.strokeStyle = color
       context.beginPath()
-      const visibleSamples = samples.length
-      const sampleStart = 0
+      const visibleSamples = Math.max(2, Math.floor(samples.length / scopeZoom))
+      const sampleStart = Math.floor((samples.length - visibleSamples) / 2)
       const traceStart = 0
       for (let index = 0; index < visibleSamples; index += 1) {
         const x = traceStart + index / Math.max(1, visibleSamples - 1) * width
@@ -143,7 +144,7 @@ function FullOscilloscope(): React.JSX.Element {
     drawChannel(right.current, 0.73, safe ? '#ad9877' : palette.secondary, 'R')
     context.fillStyle = safe ? '#8d7960' : palette.primary
     context.fillRect(width * .5 - ratio, 0, 2 * ratio, height)
-  }, [leftAnalyser, rightAnalyser, safe, palette, intensity], fps)
+  }, [leftAnalyser, rightAnalyser, safe, palette, intensity, scopeZoom], fps)
   return <canvas ref={ref} className="visualizer-canvas" data-visualizer-canvas="oscilloscope" />
 }
 
@@ -465,11 +466,13 @@ export function VisualizerWorkspace({ mode, onModeChange, onClose }: VisualizerW
   const active = VISUALIZER_MODES.find((candidate) => candidate.mode === mode) ?? VISUALIZER_MODES[0]
   const palette = useTapeStore((state) => state.visualizerPalette)
   const intensity = useTapeStore((state) => state.visualizerIntensity)
+  const scopeZoom = useTapeStore((state) => state.scopeZoom)
   const fps = useTapeStore((state) => state.visualizerFps)
   const safe = useTapeStore((state) => state.safeVisualizers)
   const staticBackground = useTapeStore((state) => state.visualizerStaticBackground)
   const setPalette = useTapeStore((state) => state.setVisualizerPalette)
   const setIntensity = useTapeStore((state) => state.setVisualizerIntensity)
+  const setScopeZoom = useTapeStore((state) => state.setScopeZoom)
   const setFps = useTapeStore((state) => state.setVisualizerFps)
   const setStaticBackground = useTapeStore((state) => state.setVisualizerStaticBackground)
 
@@ -517,6 +520,12 @@ export function VisualizerWorkspace({ mode, onModeChange, onClose }: VisualizerW
           <span>Intensity</span>
           <input aria-label="Visualizer intensity" type="range" min="10" max="100" value={Math.round(intensity * 100)} onChange={(event) => setIntensity(Number(event.target.value) / 100)} />
           <output>{Math.round(intensity * 100)}%</output>
+        </label>
+        <label className="visualizer-scope-zoom">
+          <AudioWaveform size={14} />
+          <span>Scope zoom</span>
+          <input aria-label="Oscilloscope zoom" type="range" min="1" max="8" step="1" value={scopeZoom} disabled={mode !== 'oscilloscope'} onChange={(event) => setScopeZoom(Number(event.target.value))} />
+          <output>{scopeZoom}×</output>
         </label>
         <fieldset>
           <legend>Frame rate</legend>

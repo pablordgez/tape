@@ -6,6 +6,7 @@ export function Oscilloscope(): React.JSX.Element {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const { leftAnalyser, rightAnalyser } = useAudioEngine()
   const safeVisualizers = useTapeStore((state) => state.safeVisualizers)
+  const scopeZoom = useTapeStore((state) => state.scopeZoom)
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -54,8 +55,8 @@ export function Oscilloscope(): React.JSX.Element {
       const drawChannel = (samples: Float32Array, center: number, color: string): void => {
         context.strokeStyle = color
         context.beginPath()
-        const visibleSamples = samples.length
-        const sampleStart = 0
+        const visibleSamples = Math.max(2, Math.floor(samples.length / scopeZoom))
+        const sampleStart = Math.floor((samples.length - visibleSamples) / 2)
         const traceStart = 0
         for (let index = 0; index < visibleSamples; index += 1) {
           const x = traceStart + index / Math.max(1, visibleSamples - 1) * width
@@ -80,7 +81,7 @@ export function Oscilloscope(): React.JSX.Element {
     }
     draw()
     return () => window.cancelAnimationFrame(frame)
-  }, [leftAnalyser, rightAnalyser, safeVisualizers])
+  }, [leftAnalyser, rightAnalyser, safeVisualizers, scopeZoom])
 
   return <canvas className="scope-canvas" ref={canvasRef} aria-label="Live oscilloscope driven by the playing audio" />
 }

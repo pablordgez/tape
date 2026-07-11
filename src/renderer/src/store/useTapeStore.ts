@@ -58,6 +58,7 @@ interface TapeState {
   visualizerMode: VisualizerMode
   visualizerPalette: VisualizerPalette
   visualizerIntensity: number
+  scopeZoom: number
   visualizerFps: VisualizerFps
   deckModel: DeckModel
   deckSkin: DeckSkin
@@ -103,6 +104,7 @@ interface TapeState {
   setVisualizerMode: (mode: VisualizerMode) => void
   setVisualizerPalette: (palette: VisualizerPalette) => void
   setVisualizerIntensity: (intensity: number) => void
+  setScopeZoom: (zoom: number) => void
   setVisualizerFps: (fps: VisualizerFps) => void
   setDeckModel: (model: DeckModel) => void
   setDeckSkin: (skin: DeckSkin) => void
@@ -150,6 +152,7 @@ export const useTapeStore = create<TapeState>()(
       visualizerMode: 'oscilloscope',
       visualizerPalette: 'ember',
       visualizerIntensity: 0.82,
+      scopeZoom: 1,
       visualizerFps: 60,
       deckModel: 'hifi',
       deckSkin: 'brushed-silver',
@@ -221,6 +224,7 @@ export const useTapeStore = create<TapeState>()(
       setVisualizerMode: (visualizerMode) => set({ visualizerMode }),
       setVisualizerPalette: (visualizerPalette) => set({ visualizerPalette }),
       setVisualizerIntensity: (visualizerIntensity) => set({ visualizerIntensity: Math.max(0.1, Math.min(1, visualizerIntensity)) }),
+      setScopeZoom: (scopeZoom) => set({ scopeZoom: Math.max(1, Math.min(8, Math.round(scopeZoom))) }),
       setVisualizerFps: (visualizerFps) => set({ visualizerFps }),
       setDeckModel: (deckModel) => set({ deckModel }),
       setDeckSkin: (deckSkin) => set({ deckSkin }),
@@ -271,6 +275,7 @@ export const useTapeStore = create<TapeState>()(
         visualizerMode: state.visualizerMode,
         visualizerPalette: state.visualizerPalette,
         visualizerIntensity: state.visualizerIntensity,
+        scopeZoom: state.scopeZoom,
         visualizerFps: state.visualizerFps,
         deckModel: state.deckModel,
         deckSkin: state.deckSkin,

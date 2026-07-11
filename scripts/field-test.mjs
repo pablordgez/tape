@@ -228,6 +228,8 @@ try {
     if (mode === 'oscilloscope') {
       await page.waitForTimeout(180)
       assert(sha(await modeCanvas.screenshot()) !== sha(frame), 'The oscilloscope history should visibly travel from right to left as new audio arrives.')
+      await page.getByLabel('Oscilloscope zoom').fill('4')
+      assert(await page.locator('.visualizer-scope-zoom output').innerText() === '4×', 'The scope zoom control should report and apply its persisted magnification.')
     }
     visualizerHashes.add(sha(frame))
   }

@@ -22,6 +22,7 @@ const resetStore = (): void => {
     visualizerStaticBackground: false,
     visualizerPalette: 'ember',
     visualizerIntensity: 0.82,
+    scopeZoom: 1,
     visualizerFps: 60,
     deckSkin: 'brushed-silver',
     deckTrim: 'chrome',
@@ -163,19 +164,23 @@ describe('physical tape state', () => {
     expect(useTapeStore.getState()).toMatchObject({ playbackVolume: 1, playbackBalance: -1, directionMode: 'repeat' })
   })
 
-  it('persists visualizer presentation controls and clamps intensity', () => {
+  it('persists visualizer presentation controls and clamps intensity and scope zoom', () => {
     useTapeStore.getState().setVisualizerMode('classic')
     useTapeStore.getState().setVisualizerPalette('phosphor')
     useTapeStore.getState().setVisualizerIntensity(4)
+    useTapeStore.getState().setScopeZoom(12)
     useTapeStore.getState().setVisualizerFps(24)
     expect(useTapeStore.getState()).toMatchObject({
       visualizerMode: 'classic',
       visualizerPalette: 'phosphor',
       visualizerIntensity: 1,
+      scopeZoom: 8,
       visualizerFps: 24
     })
     useTapeStore.getState().setVisualizerIntensity(0)
+    useTapeStore.getState().setScopeZoom(0)
     expect(useTapeStore.getState().visualizerIntensity).toBe(0.1)
+    expect(useTapeStore.getState().scopeZoom).toBe(1)
   })
 
   it('stores a bounded preferred output device', () => {
