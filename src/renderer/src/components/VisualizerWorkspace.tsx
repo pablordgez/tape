@@ -1,7 +1,7 @@
 import { Activity, AudioWaveform, BarChart3, ExternalLink, Gauge, Orbit, Palette, Sparkles, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ComponentType } from 'react'
 import { useAudioEngine } from '../audio/AudioEngine'
-import { appendWaveformHistory, averageSignalBand, type WaveformEnvelopePoint } from '../audio/visualizerMath'
+import { averageSignalBand } from '../audio/visualizerMath'
 import { useTapeStore, type VisualizerFps, type VisualizerMode, type VisualizerPalette } from '../store/useTapeStore'
 
 export type { VisualizerMode } from '../store/useTapeStore'
@@ -84,8 +84,6 @@ function FullOscilloscope(): React.JSX.Element {
   const { safe, palette, intensity, fps } = useVisualizerSettings()
   const left = useRef<Float32Array<ArrayBuffer> | null>(null)
   const right = useRef<Float32Array<ArrayBuffer> | null>(null)
-  const leftHistory = useRef<WaveformEnvelopePoint[]>([])
-  const rightHistory = useRef<WaveformEnvelopePoint[]>([])
   const lastRevision = useRef(-1)
   const ref = useAnimation((canvas) => {
     const fit = fitCanvas(canvas)
@@ -93,12 +91,9 @@ function FullOscilloscope(): React.JSX.Element {
     left.current ??= new Float32Array(leftAnalyser.fftSize)
     right.current ??= new Float32Array(rightAnalyser.fftSize)
     const { context, width, height, ratio } = fit
-    const historyLimit = Math.max(120, Math.floor(width / (2 * ratio)))
     if (leftAnalyser.revision !== lastRevision.current) {
       leftAnalyser.getFloatTimeDomainData(left.current)
       rightAnalyser.getFloatTimeDomainData(right.current)
-      appendWaveformHistory(leftHistory.current, left.current, 6, historyLimit)
-      appendWaveformHistory(rightHistory.current, right.current, 6, historyLimit)
       lastRevision.current = leftAnalyser.revision
     }
     context.fillStyle = '#080a08'
@@ -108,18 +103,21 @@ function FullOscilloscope(): React.JSX.Element {
     for (const center of [0.27, 0.73]) {
       context.beginPath(); context.moveTo(0, height * center); context.lineTo(width, height * center); context.stroke()
     }
-    const drawChannel = (history: WaveformEnvelopePoint[], center: number, color: string, label: string): void => {
+    const drawChannel = (samples: Float32Array, center: number, color: string, label: string): void => {
       context.strokeStyle = color
       context.lineWidth = Math.max(1, 1.15 * ratio)
       context.shadowColor = safe ? 'transparent' : color
       context.shadowBlur = safe ? 0 : 7 * intensity * ratio
       context.beginPath()
-      const startX = width - history.length / historyLimit * width
-      for (let index = 0; index < history.length; index += 1) {
-        const point = history[index]!
-        const x = startX + index / Math.max(1, historyLimit - 1) * width
-        context.moveTo(x, height * (center + point.minimum * .2 * intensity))
-        context.lineTo(x, height * (center + point.maximum * .2 * intensity))
+      const visibleSamples = Math.min(512, samples.length)
+      const sampleStart = samples.length - visibleSamples
+      const traceStart = width * .03
+      const playhead = width * .5
+      for (let index = 0; index < visibleSamples; index += 1) {
+        const x = traceStart + index / Math.max(1, visibleSamples - 1) * (playhead - traceStart)
+        const y = height * (center + (samples[sampleStart + index] ?? 0) * .2 * intensity)
+        if (index === 0) context.moveTo(x, y)
+        else context.lineTo(x, y)
       }
       context.stroke()
       context.shadowBlur = 0
@@ -127,10 +125,10 @@ function FullOscilloscope(): React.JSX.Element {
       context.font = `${11 * ratio}px IBM Plex Mono`
       context.fillText(label, 9 * ratio, (center - 0.17) * height)
     }
-    drawChannel(leftHistory.current, 0.27, safe ? '#c4a57b' : palette.primary, 'L')
-    drawChannel(rightHistory.current, 0.73, safe ? '#ad9877' : palette.secondary, 'R')
+    drawChannel(left.current, 0.27, safe ? '#c4a57b' : palette.primary, 'L')
+    drawChannel(right.current, 0.73, safe ? '#ad9877' : palette.secondary, 'R')
     context.fillStyle = safe ? '#8d7960' : palette.primary
-    context.fillRect(width - 2 * ratio, 0, 2 * ratio, height)
+    context.fillRect(width * .5 - ratio, 0, 2 * ratio, height)
   }, [leftAnalyser, rightAnalyser, safe, palette, intensity], fps)
   return <canvas ref={ref} className="visualizer-canvas" data-visualizer-canvas="oscilloscope" />
 }

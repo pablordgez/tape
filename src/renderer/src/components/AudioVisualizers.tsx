@@ -1,6 +1,5 @@
 import { useEffect, useRef } from 'react'
 import { useAudioEngine } from '../audio/AudioEngine'
-import { appendWaveformHistory, type WaveformEnvelopePoint } from '../audio/visualizerMath'
 import { useTapeStore } from '../store/useTapeStore'
 
 export function Oscilloscope(): React.JSX.Element {
@@ -15,8 +14,6 @@ export function Oscilloscope(): React.JSX.Element {
     if (!context) return undefined
     const left = new Float32Array(leftAnalyser.fftSize)
     const right = new Float32Array(rightAnalyser.fftSize)
-    const leftHistory: WaveformEnvelopePoint[] = []
-    const rightHistory: WaveformEnvelopePoint[] = []
     let lastRevision = -1
     let frame = 0
 
@@ -28,12 +25,9 @@ export function Oscilloscope(): React.JSX.Element {
         canvas.width = width
         canvas.height = height
       }
-      const historyLimit = Math.max(80, Math.floor(width / (2 * ratio)))
       if (leftAnalyser.revision !== lastRevision) {
         leftAnalyser.getFloatTimeDomainData(left)
         rightAnalyser.getFloatTimeDomainData(right)
-        appendWaveformHistory(leftHistory, left, 3, historyLimit)
-        appendWaveformHistory(rightHistory, right, 3, historyLimit)
         lastRevision = leftAnalyser.revision
       }
       context.clearRect(0, 0, width, height)
@@ -41,20 +35,26 @@ export function Oscilloscope(): React.JSX.Element {
       context.lineWidth = ratio * 1.3
       context.shadowColor = safeVisualizers ? 'transparent' : 'rgba(221, 139, 77, 0.55)'
       context.shadowBlur = safeVisualizers ? 0 : 5 * ratio
-      const drawChannel = (history: WaveformEnvelopePoint[], center: number, color: string): void => {
+      const drawChannel = (samples: Float32Array, center: number, color: string): void => {
         context.strokeStyle = color
         context.beginPath()
-        const startX = width - history.length / historyLimit * width
-        for (let index = 0; index < history.length; index += 1) {
-          const point = history[index]!
-          const x = startX + index / Math.max(1, historyLimit - 1) * width
-          context.moveTo(x, (center + point.minimum * .2) * height)
-          context.lineTo(x, (center + point.maximum * .2) * height)
+        const visibleSamples = Math.min(384, samples.length)
+        const sampleStart = samples.length - visibleSamples
+        const traceStart = width * .03
+        const playhead = width * .5
+        for (let index = 0; index < visibleSamples; index += 1) {
+          const x = traceStart + index / Math.max(1, visibleSamples - 1) * (playhead - traceStart)
+          const y = (center + (samples[sampleStart + index] ?? 0) * .2) * height
+          if (index === 0) context.moveTo(x, y)
+          else context.lineTo(x, y)
         }
         context.stroke()
       }
-      drawChannel(leftHistory, 0.27, safeVisualizers ? '#b99168' : '#dd8b4d')
-      drawChannel(rightHistory, 0.73, safeVisualizers ? '#a58a70' : '#ffd078')
+      drawChannel(left, 0.27, safeVisualizers ? '#b99168' : '#dd8b4d')
+      drawChannel(right, 0.73, safeVisualizers ? '#a58a70' : '#ffd078')
+      context.shadowBlur = 0
+      context.fillStyle = safeVisualizers ? '#8d7960' : '#dd8b4d'
+      context.fillRect(width * .5 - ratio, 0, ratio * 2, height)
       frame = window.requestAnimationFrame(draw)
     }
     draw()
