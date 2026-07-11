@@ -2731,7 +2731,7 @@ html[data-reduced-motion='true'] *::after {
 .case-craft-controls > footer .primary-action { display: inline-flex; align-items: center; gap: 5px; color: #18130f; background: var(--orange); }
 .case-canvas[data-craft-active='true'] canvas { cursor: crosshair; }
 .spine-craft { position: absolute; inset: 4px; z-index: 1; display: block; width: calc(100% - 8px); height: calc(100% - 8px); overflow: hidden; opacity: .92; object-fit: cover; pointer-events: none; mix-blend-mode: multiply; }
-.album-spine .spine-label,.album-spine .spine-meta,.album-spine .spine-missing { position: relative; z-index: 2; }
+.album-spine .spine-label,.album-spine .spine-meta,.album-spine .spine-missing { z-index: 2; }
 .artwork-preview { display: flex; align-items: center; justify-content: space-between; gap: 24px; min-height: 190px; margin-top: 15px; padding: 18px 30px; border: 1px solid var(--line); background: radial-gradient(circle at 75% 55%, #2b2922, #12110e 56%); }
 .artwork-preview > div:first-child { display: grid; gap: 6px; color: #7d766b; font-size: 7px; letter-spacing: .12em; }
 .artwork-preview small { max-width: 180px; color: #5f5a51; font-family: var(--editorial); font-size: 10px; line-height: 1.4; letter-spacing: 0; }
