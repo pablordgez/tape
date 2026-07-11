@@ -86,6 +86,7 @@ function makeArtworkTexture(album: Album): CanvasTexture {
   const draw = async (): Promise<void> => {
     drawLabel()
     const imageUrl = album.appearance?.customImageUrl ?? album.artworkUrl
+    const mode = album.appearance?.imageMode ?? 'artwork'
     if (imageUrl && album.appearance?.imageMode !== 'none') {
       const image = new Image()
       image.crossOrigin = 'anonymous'
@@ -95,7 +96,6 @@ function makeArtworkTexture(album: Album): CanvasTexture {
         image.src = imageUrl
       })
       if (image.naturalWidth > 0) {
-      const mode = album.appearance?.imageMode ?? 'artwork'
       const destination = mode === 'full-bleed' || mode === 'behind-text'
         ? { x: 0, y: 0, width: canvas.width, height: canvas.height }
         : mode === 'bordered'
@@ -119,7 +119,7 @@ function makeArtworkTexture(album: Album): CanvasTexture {
       }
       }
     }
-    drawTypography()
+    if (mode !== 'full-bleed' || !imageUrl) drawTypography()
     if (album.appearance?.craft) {
       const overlay = document.createElement('canvas')
       overlay.width = ARTWORK_WIDTH

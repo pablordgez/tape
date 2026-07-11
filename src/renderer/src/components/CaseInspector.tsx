@@ -1,5 +1,5 @@
 import { ChevronLeft, Disc3, DoorOpen, Hand, Pause, Play, RefreshCw, RotateCcw, Send, Square, Trash2 } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { Album } from '../data/albums'
 import type { AlbumAppearanceInput } from '../../../shared/library'
 import { allocateAlbum, CassetteCapacityError, formatDuration } from '../domain/cassette'
@@ -43,6 +43,16 @@ export function CaseInspector({ album, selectedVolume, onSelectVolume, phase, de
   const [repairingTrackId, setRepairingTrackId] = useState<string | null>(null)
   const [repairError, setRepairError] = useState('')
   const [caseView, setCaseView] = useState<CaseViewPreset>('front')
+  const [appearancePreview, setAppearancePreview] = useState<AlbumAppearanceInput | null>(null)
+  useEffect(() => setAppearancePreview(null), [album.id])
+  const previewAlbum = useMemo<Album>(() => appearancePreview ? {
+    ...album,
+    appearance: {
+      ...appearancePreview,
+      customImageUrl: album.appearance?.customImageUrl,
+      updatedAt: album.appearance?.updatedAt ?? new Date(0).toISOString()
+    }
+  } : album, [album, appearancePreview])
   const act = (action: CaseInspectorProps['onAction'] extends (value: infer T) => void ? T : never, sound: 'plastic' | 'latch' = 'plastic'): void => {
     const state = useTapeStore.getState()
     if (state.foleyEnabled) playFoley(sound, state.foleyVolume)
@@ -57,7 +67,7 @@ export function CaseInspector({ album, selectedVolume, onSelectVolume, phase, de
       </button>
 
       <section className="inspector-stage">
-        <CassetteScene album={album} isOpen={phase !== 'closed'} tapePlacement={!allocation ? 'absent' : phase === 'held' ? 'held' : phase === 'empty' ? 'absent' : 'case'} viewPreset={caseView} onToggleCase={() => {
+        <CassetteScene album={previewAlbum} isOpen={phase !== 'closed'} tapePlacement={!allocation ? 'absent' : phase === 'held' ? 'held' : phase === 'empty' ? 'absent' : 'case'} viewPreset={caseView} onToggleCase={() => {
           if (phase === 'closed') act('OPEN', 'latch')
           if (phase === 'open') act('CLOSE', 'latch')
         }} />
@@ -119,7 +129,7 @@ export function CaseInspector({ album, selectedVolume, onSelectVolume, phase, de
           </section>
         )}
 
-        <AlbumCustomizer album={album} onSave={onUpdateAppearance} onChooseImage={onChooseAppearanceImage} />
+        <AlbumCustomizer album={album} onSave={onUpdateAppearance} onChooseImage={onChooseAppearanceImage} onPreview={setAppearancePreview} />
         <ArtworkEnrichmentPanel album={album} onOpenSettings={onOpenSettings} />
         {allocation ? <div className="side-list">
           {allocation.sides.map((side) => (

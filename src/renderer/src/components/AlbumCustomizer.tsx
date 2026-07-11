@@ -10,6 +10,7 @@ interface AlbumCustomizerProps {
   album: LibraryAlbum
   onSave: (albumId: string, appearance: AlbumAppearanceInput) => Promise<void>
   onChooseImage: (albumId: string) => Promise<void>
+  onPreview: (appearance: AlbumAppearanceInput) => void
 }
 
 const PRESETS: Record<'archive' | 'smoke' | 'signal', Omit<AlbumAppearanceInput, 'presetId'>> = {
@@ -41,13 +42,14 @@ function appearanceFor(album: LibraryAlbum): AlbumAppearanceInput {
   }
 }
 
-export function AlbumCustomizer({ album, onSave, onChooseImage }: AlbumCustomizerProps): React.JSX.Element {
+export function AlbumCustomizer({ album, onSave, onChooseImage, onPreview }: AlbumCustomizerProps): React.JSX.Element {
   const { t } = useI18n()
   const [draft, setDraft] = useState<AlbumAppearanceInput>(() => appearanceFor(album))
   const [saving, setSaving] = useState(false)
   const savedCasePreset = useTapeStore((state) => state.savedCasePreset)
   const saveCasePreset = useTapeStore((state) => state.saveCasePreset)
   useEffect(() => setDraft(appearanceFor(album)), [album])
+  useEffect(() => onPreview(draft), [draft, onPreview])
 
   const update = <K extends keyof AlbumAppearanceInput>(key: K, value: AlbumAppearanceInput[K]): void => {
     setDraft((current) => ({ ...current, presetId: 'custom', [key]: value }))
