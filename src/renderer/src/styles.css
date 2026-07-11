@@ -2604,6 +2604,93 @@ html[data-reduced-motion='true'] *::after {
 .case-craft-controls > header { display: flex; padding: 10px; border-bottom: 1px solid var(--line); align-items: flex-start; justify-content: space-between; gap: 12px; }
 .case-craft-controls > header span { display: grid; gap: 4px; }
 .case-craft-controls > header strong { color: #dfaa8d; font-size: 9px; letter-spacing: .1em; }
+
+/* Readable working text: display titles keep their existing editorial scale. */
+.settings-view .settings-panel { padding: 26px; }
+.settings-view .settings-panel h2 { font-size: 26px; }
+.settings-view .settings-panel label strong,
+.settings-view .settings-root strong,
+.settings-view .output-device-setting strong,
+.settings-view .replay-onboarding strong { font-size: 12px; }
+.settings-view .settings-panel label small,
+.settings-view .settings-root small,
+.settings-view .output-device-setting small,
+.settings-view .replay-onboarding small { font-size: 14px; line-height: 1.35; }
+.settings-view .settings-panel select { font-size: 11px; }
+.settings-view .settings-panel .range-setting output,
+.settings-view .replay-onboarding > span:last-child { font-size: 10px; }
+.settings-view .network-privacy-note,
+.settings-view .settings-empty { font-size: 13px; line-height: 1.45; }
+.settings-view .settings-section-heading button,
+.settings-view .settings-root button,
+.settings-view .cache-cleanup button { font-size: 9px; }
+.settings-view .shortcut-grid strong { font-size: 11px; }
+.settings-view .shortcut-grid small { font-size: 12px; line-height: 1.3; }
+.settings-view .shortcut-grid > div > button { font-size: 10px; }
+.settings-view .deck-skin-picker button,
+.settings-view .deck-cosmetic-presets button { font-size: 9px; }
+
+.inspector-view .back-button { font-size: 10px; }
+.inspector-view .case-view-shortcuts button { font-size: 8px; }
+.inspector-view .drag-hint,
+.inspector-view .object-caption { font-size: 9px; }
+.inspector-copy h2 { font-size: 13px; }
+.inspector-copy .liner-note { font-size: 17px; }
+.inspector-copy .side-card header { font-size: 10px; }
+.inspector-copy .side-card li { font-size: 14px; }
+.inspector-copy .side-card li small { font-size: 8px; }
+.inspector-copy .track-file-actions button { min-height: 29px; font-size: 8px; }
+.inspector-copy .side-card time { font-size: 10px; }
+.inspector-copy .missing-album-warning { font-size: 14px; }
+.inspector-copy .enrichment-panel > header span,
+.inspector-copy .enrichment-search-row small,
+.inspector-copy .enrichment-approved,
+.inspector-copy .confidence { font-size: 9px; }
+.inspector-copy .enrichment-panel > header strong,
+.inspector-copy .enrichment-search-row strong { font-size: 14px; }
+.inspector-copy .enrichment-disabled p,
+.inspector-copy .enrichment-empty,
+.inspector-copy .network-privacy-note { font-size: 13px; }
+
+.studio-view .tape-select { font-size: 9px; }
+.studio-view .track-browser > header,
+.studio-view .mixtape-layout > header,
+.studio-view .mixtape-shelf > header,
+.studio-view .artwork-layers > header { font-size: 9px; }
+.studio-view .track-browser > header .batch-add-tracks,
+.studio-view .mixtape-layout > header button { font-size: 8px; }
+.studio-view .track-browser time,
+.studio-view .mix-track time { font-size: 9px; }
+.studio-view .mix-side-heading { font-size: 10px; }
+.studio-view .mix-side > p { font-size: 10px; }
+.studio-view .mixtape-shelf > button small { font-size: 9px; }
+.studio-view .mixtape-title-block label { font-size: 9px; }
+.studio-view .mixtape-title-block input:not([type='text']),
+.studio-view .mixtape-title-block select { font-size: 11px; }
+.studio-view .mixtape-editor-actions button,
+.studio-view .studio-tabs button { font-size: 9px; }
+.studio-view .studio-tabs > span { font-size: 8px; }
+.studio-view .mixtape-search input { font-size: 14px; }
+.studio-view .library-mix-track,
+.studio-view .mix-track { font-size: 13px; }
+.studio-view .library-mix-track button,
+.studio-view .mix-track button { font-size: 9px; }
+.studio-view .mix-track-copy b,
+.studio-view .mix-track-copy small { font-size: 9px; }
+.studio-view .mix-drop-slot span { font-size: 7px; }
+.studio-view .artwork-surface-tabs button,
+.studio-view .artwork-toolbar button,
+.studio-view .artwork-add-row button,
+.studio-view .layer-actions button { font-size: 9px; }
+.studio-view .artwork-toolbar label,
+.studio-view .layer-inspector label { font-size: 8px; }
+.studio-view .artwork-hint { font-size: 12px; }
+.studio-view .layer-list > button span { font-size: 12px; }
+.studio-view .layer-list > button small { font-size: 8px; }
+.studio-view .layer-list > p { font-size: 12px; }
+.studio-view .layer-inspector select { font-size: 10px; }
+.studio-view .craft-customizer strong { font-size: 10px; }
+.studio-view .craft-customizer small { font-size: 12px; }
 .case-craft-controls > header small { color: #8d8478; font-family: var(--editorial); font-size: 11px; line-height: 1.35; }
 .case-craft-controls > header button { display: grid; min-width: 28px; height: 28px; padding: 0; border: 1px solid var(--line); place-items: center; color: #9c9386; background: #1c1a15; cursor: pointer; }
 .case-craft-tools { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; padding: 1px; background: var(--line); }
