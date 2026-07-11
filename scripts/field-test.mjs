@@ -346,6 +346,12 @@ try {
   await page.waitForSelector('[data-deck="portable"]')
   await page.waitForSelector('[data-deck-skin="midnight"]')
   await page.waitForSelector('[data-deck-trim="brass"][data-deck-illumination="blue"][data-deck-decal="service"][data-deck-wear="31"]')
+  const portableFit = await page.evaluate(() => {
+    const cassette = document.querySelector('.deck-portable .deck-cassette-seat')?.getBoundingClientRect()
+    const door = document.querySelector('.deck-portable .well-door')?.getBoundingClientRect()
+    return cassette && door ? { cassetteTop: cassette.top, cassetteBottom: cassette.bottom, doorTop: door.top, doorBottom: door.bottom } : null
+  })
+  assert(portableFit && portableFit.cassetteTop >= portableFit.doorTop + 4 && portableFit.cassetteBottom <= portableFit.doorBottom - 4, `The portable cassette should remain inside its door aperture: ${JSON.stringify(portableFit)}`)
   await page.evaluate(() => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur() })
   await page.keyboard.press('Space')
   await page.waitForFunction(() => document.querySelector('.counter-display span:nth-of-type(2)')?.textContent === 'PAUSED')
