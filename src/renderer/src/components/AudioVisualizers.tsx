@@ -31,6 +31,15 @@ export function Oscilloscope(): React.JSX.Element {
         lastRevision = leftAnalyser.revision
       }
       context.clearRect(0, 0, width, height)
+      context.strokeStyle = 'rgba(185, 145, 104, .12)'
+      context.lineWidth = ratio
+      context.beginPath()
+      for (let division = 1; division < 10; division += 1) {
+        const x = width * division / 10
+        context.moveTo(x, 0)
+        context.lineTo(x, height)
+      }
+      context.stroke()
       context.strokeStyle = safeVisualizers ? '#b99168' : '#dd8b4d'
       context.lineWidth = ratio * 1.3
       context.shadowColor = safeVisualizers ? 'transparent' : 'rgba(221, 139, 77, 0.55)'

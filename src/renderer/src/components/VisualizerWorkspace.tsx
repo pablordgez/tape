@@ -100,6 +100,13 @@ function FullOscilloscope(): React.JSX.Element {
     context.fillRect(0, 0, width, height)
     context.strokeStyle = 'rgba(196, 165, 123, .14)'
     context.lineWidth = ratio
+    context.beginPath()
+    for (let division = 1; division < 10; division += 1) {
+      const x = width * division / 10
+      context.moveTo(x, 0)
+      context.lineTo(x, height)
+    }
+    context.stroke()
     for (const center of [0.27, 0.73]) {
       context.beginPath(); context.moveTo(0, height * center); context.lineTo(width, height * center); context.stroke()
     }

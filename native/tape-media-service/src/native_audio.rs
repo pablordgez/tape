@@ -299,7 +299,10 @@ struct AnalysisCollector {
 }
 
 impl AnalysisCollector {
-    const FFT_SIZE: usize = 2048;
+    // Match the 4096-frame window used by mature player oscilloscopes. At 44.1 kHz this
+    // displays roughly 93 ms, which preserves musical events without making the trace
+    // look like a highly magnified laboratory capture.
+    const FFT_SIZE: usize = 4096;
     const PUBLISH_INTERVAL: usize = 1024;
 
     fn new(sample_rate: u32) -> Self {

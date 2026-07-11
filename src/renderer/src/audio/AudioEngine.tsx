@@ -49,9 +49,9 @@ interface AudioEngineValue extends AudioStatus {
 }
 
 const INITIAL_ANALYSIS: NativeAnalysisFrame = {
-  waveform: Array(2048).fill(0),
-  leftWaveform: Array(2048).fill(0),
-  rightWaveform: Array(2048).fill(0),
+  waveform: Array(4096).fill(0),
+  leftWaveform: Array(4096).fill(0),
+  rightWaveform: Array(4096).fill(0),
   spectrum: Array(96).fill(0),
   leftRms: 0,
   rightRms: 0,
@@ -128,8 +128,8 @@ export function AudioEngineProvider({ children }: { children: ReactNode }): Reac
   const resumeAfterRecovery = useRef(false)
   const desiredPlaying = useRef(false)
   const monoAnalyser = useRef(new NativeAnalyser('mono', 2048)).current
-  const leftAnalyser = useRef(new NativeAnalyser('left', 1024)).current
-  const rightAnalyser = useRef(new NativeAnalyser('right', 1024)).current
+  const leftAnalyser = useRef(new NativeAnalyser('left', 2048)).current
+  const rightAnalyser = useRef(new NativeAnalyser('right', 2048)).current
   const [status, setStatus] = useState<AudioStatus>(INITIAL_STATUS)
   const [tapeDsp, setTapeDspState] = useState<TapeDspSettings | null>(null)
   const outputDeviceId = useTapeStore((state) => state.outputDeviceId)
