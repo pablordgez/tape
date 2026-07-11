@@ -15,7 +15,7 @@ interface AlbumCustomizerProps {
 }
 
 const PRESETS: Record<'archive' | 'smoke' | 'signal', Omit<AlbumAppearanceInput, 'presetId'>> = {
-  archive: { primaryColor: '#6e3f2a', secondaryColor: '#b88b54', paperColor: '#e5d7b7', imageMode: 'behind-text', typography: 'editorial', wear: 0.28 },
+  archive: { primaryColor: '#6e3f2a', secondaryColor: '#b88b54', paperColor: '#e5d7b7', imageMode: 'bordered', typography: 'editorial', wear: 0.28 },
   smoke: { primaryColor: '#242622', secondaryColor: '#686c65', paperColor: '#d4d0c5', imageMode: 'artwork', typography: 'mono', wear: 0.08 },
   signal: { primaryColor: '#d65f32', secondaryColor: '#263f55', paperColor: '#f1d766', imageMode: 'full-bleed', typography: 'mono', wear: 0.16 }
 }
