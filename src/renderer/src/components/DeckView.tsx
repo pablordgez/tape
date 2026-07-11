@@ -352,7 +352,7 @@ export function DeckView({ album, volume = 1, side, transport, model, doorOpen, 
               <span>SIDE {side}</span>
               <strong>{formatDuration(counterMs).padStart(5, '0')}</strong>
               <span>{transport.toUpperCase()}</span>
-              <button aria-label="Reset tape counter" title={`Reset counter · keyboard ${shortcutLabel(shortcuts.resetCounter)}`} onClick={() => setCounterOffsetMs(sideElapsedMs)}>RESET</button>
+              <button aria-label="Reset tape counter" title="Reset tape counter" onClick={() => setCounterOffsetMs(sideElapsedMs)}>RESET</button>
             </div>
             <Oscilloscope />
           </div>
@@ -365,10 +365,9 @@ export function DeckView({ album, volume = 1, side, transport, model, doorOpen, 
             <span><small>DIRECTION</small><strong>{model === 'portable' ? 'MANUAL DECK' : 'AUTO REVERSE'}</strong></span>
             {(['one-way', 'auto-reverse', 'repeat'] as const).map((mode) => <button key={mode} role="radio" aria-checked={effectiveDirectionMode === mode} disabled={model === 'portable' && mode !== 'one-way'} onClick={() => setDirectionMode(mode)}>{mode === 'one-way' ? '→' : mode === 'auto-reverse' ? '↔' : '↻'}<small>{mode.replace('-', ' ')}</small></button>)}
           </div>
-          <div className="track-jump" role="group" aria-label="Keyboard track navigation">
-            <button aria-label="Previous track" title={`Previous track · keyboard ${shortcutLabel(shortcuts.previousTrack)}`} onClick={() => changeTrack(-1)}><SkipBack size={15} /><span>PREV</span><kbd>{shortcutLabel(shortcuts.previousTrack)}</kbd></button>
-            <button aria-label="Next track" title={`Next track · keyboard ${shortcutLabel(shortcuts.nextTrack)}`} onClick={() => changeTrack(1)}><SkipForward size={15} /><span>NEXT</span><kbd>{shortcutLabel(shortcuts.nextTrack)}</kbd></button>
-            <small><kbd>{shortcutLabel(shortcuts.playPause)}</kbd> PLAY / PAUSE · <kbd>{shortcutLabel(shortcuts.resetCounter)}</kbd> RESET</small>
+          <div className="track-jump" role="group" aria-label="Track navigation">
+            <button aria-label="Previous track" title="Previous track" onClick={() => changeTrack(-1)}><SkipBack size={15} /><span>PREV</span></button>
+            <button aria-label="Next track" title="Next track" onClick={() => changeTrack(1)}><SkipForward size={15} /><span>NEXT</span></button>
           </div>
         </div>
 
@@ -417,6 +416,14 @@ export function DeckView({ album, volume = 1, side, transport, model, doorOpen, 
           <span>{model === 'hifi' ? '3 HEAD / DIRECT DRIVE' : 'BELT DRIVE / PORTABLE'}</span>
         </div>
       </section>
+
+      <aside className="player-shortcut-rail" aria-label="Keyboard controls">
+        <p>Keyboard</p>
+        <span><kbd>{shortcutLabel(shortcuts.playPause)}</kbd><small>Play / pause</small></span>
+        <span><kbd>{shortcutLabel(shortcuts.previousTrack)}</kbd><small>Previous</small></span>
+        <span><kbd>{shortcutLabel(shortcuts.nextTrack)}</kbd><small>Next</small></span>
+        <span><kbd>{shortcutLabel(shortcuts.resetCounter)}</kbd><small>Reset counter</small></span>
+      </aside>
 
       {recordingTape ? (
         <section className={`recording-overlay${recordingActive ? ' is-recording' : recordArmed ? ' is-armed' : ''}`} role="status" aria-live="polite" aria-atomic="true">
