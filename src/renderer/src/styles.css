@@ -2699,19 +2699,29 @@ html[data-reduced-motion='true'] *::after {
 .case-craft-controls > header button { display: grid; min-width: 28px; height: 28px; padding: 0; border: 1px solid var(--line); place-items: center; color: #9c9386; background: #1c1a15; cursor: pointer; }
 .case-craft-tools { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; padding: 1px; background: var(--line); }
 .case-craft-surfaces { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; padding: 1px; border-bottom: 1px solid var(--line); background: var(--line); }
-.case-craft-surfaces button { min-height: 34px; border: 0; color: #746d62; background: #14130f; font: 8px var(--mono); letter-spacing: .07em; cursor: pointer; }
+.case-craft-surfaces button { display: grid; min-height: 49px; padding: 7px 8px; border: 0; align-content: center; gap: 3px; color: #746d62; background: #14130f; font-family: var(--mono); cursor: pointer; }
+.case-craft-surfaces button strong { font-size: 8px; letter-spacing: .07em; }
+.case-craft-surfaces button small { color: #69635a; font: 10px/1.2 var(--editorial); }
 .case-craft-surfaces button.active { color: #f0b493; background: #2a1d17; box-shadow: inset 0 -2px var(--orange); }
+.case-craft-surfaces button.active small { color: #bb8e76; }
+.case-craft-navigation { display: grid; gap: 6px; padding: 8px; border-bottom: 1px solid var(--line); background: #15130f; }
+.case-craft-navigation > span { color: #696258; font-size: 7px; letter-spacing: .1em; }
+.case-craft-navigation > div { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+.case-craft-navigation button { display: inline-flex; min-height: 31px; padding: 0 7px; border: 1px solid #3a352e; align-items: center; gap: 5px; color: #92897c; background: #1d1a15; font: 7px var(--mono); cursor: pointer; }
+.case-craft-navigation button.active { border-color: #8f543a; color: #efba9b; background: #2a1d17; }
 .case-craft-tools button { display: inline-flex; min-height: 32px; padding: 0 7px; border: 0; align-items: center; gap: 5px; color: #8c8478; background: #191712; font: 7px var(--mono); cursor: pointer; }
 .case-craft-tools button.active { color: #efba9b; background: #2a1d17; box-shadow: inset 2px 0 var(--orange); }
 .case-craft-tools label { display: flex; min-height: 34px; padding: 5px 7px; align-items: center; justify-content: space-between; gap: 7px; color: #766f64; background: #191712; font-size: 7px; }
 .case-craft-tools input[type='range'] { min-width: 0; width: 86px; accent-color: var(--orange); }
 .case-craft-tools input[type='color'] { width: 30px; height: 22px; padding: 0; border: 0; background: transparent; }
+.case-craft-tool-help { grid-column: 1 / -1; min-height: 42px; margin: 0; padding: 8px 9px; color: #aaa093; background: #12110e; font: 11px/1.35 var(--editorial); }
 .case-craft-materials { display: grid; gap: 7px; padding: 10px; border-top: 1px solid var(--line); }
 .case-craft-materials > span,.case-sticker-collection > header > span { color: #746c61; font-size: 7px; letter-spacing: .09em; }
 .case-craft-materials > div { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
 .case-craft-materials button { display: inline-flex; min-height: 31px; border: 1px solid #3d3932; align-items: center; gap: 5px; color: #aaa092; background: #211e18; font: 7px var(--mono); cursor: grab; text-transform: uppercase; }
 .case-sticker-collection { border-top: 1px solid var(--line); }
 .case-sticker-collection > header { display: flex; min-height: 36px; padding: 7px 9px; align-items: center; justify-content: space-between; gap: 8px; }
+.case-sticker-collection > small { display: block; padding: 0 9px 8px; color: #746d62; font: 10px/1.25 var(--editorial); }
 .case-sticker-collection > header button { display: inline-flex; min-height: 25px; padding: 0 6px; border: 1px solid #4b3b32; align-items: center; gap: 4px; color: #d09577; background: #211a15; font: 7px var(--mono); cursor: pointer; }
 .case-sticker-collection > div { display: grid; max-height: 138px; overflow-y: auto; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--line); }
 .case-sticker-collection article { position: relative; min-width: 0; background: #171510; }
@@ -2729,7 +2739,11 @@ html[data-reduced-motion='true'] *::after {
 .case-craft-controls > footer { position: sticky; bottom: 0; display: flex; padding: 8px; border-top: 1px solid var(--line); justify-content: flex-end; gap: 6px; background: #171510; }
 .case-craft-controls > footer button { min-height: 33px; padding: 0 9px; border: 1px solid var(--line); color: #9d9589; background: #201d18; font: 8px var(--mono); cursor: pointer; }
 .case-craft-controls > footer .primary-action { display: inline-flex; align-items: center; gap: 5px; color: #18130f; background: var(--orange); }
-.case-canvas[data-craft-active='true'] canvas { cursor: crosshair; }
+.case-canvas[data-craft-active='true'][data-craft-tool='orbit'] canvas { cursor: grab; }
+.case-canvas[data-craft-active='true'][data-craft-tool='select'] canvas { cursor: default; }
+.case-canvas[data-craft-active='true'][data-craft-tool='marker'] canvas,
+.case-canvas[data-craft-active='true'][data-craft-tool='brush'] canvas,
+.case-canvas[data-craft-active='true'][data-craft-tool='eraser'] canvas { cursor: crosshair; }
 .spine-craft { position: absolute; inset: 4px; z-index: 1; display: block; width: calc(100% - 8px); height: calc(100% - 8px); overflow: hidden; opacity: .92; object-fit: cover; pointer-events: none; mix-blend-mode: multiply; }
 .album-spine .spine-label,.album-spine .spine-meta,.album-spine .spine-missing { z-index: 2; }
 .artwork-preview { display: flex; align-items: center; justify-content: space-between; gap: 24px; min-height: 190px; margin-top: 15px; padding: 18px 30px; border: 1px solid var(--line); background: radial-gradient(circle at 75% 55%, #2b2922, #12110e 56%); }

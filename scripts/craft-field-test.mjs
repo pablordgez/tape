@@ -93,7 +93,7 @@ try {
   await page.waitForFunction(() => document.querySelector('.case-canvas')?.getAttribute('data-craft-stroke-count') === '1')
   assert(await page.locator('.case-canvas').getAttribute('data-craft-case-stroke-count') === '0', 'The insert stroke should remain on the J-card surface.')
 
-  await page.getByRole('tab', { name: 'CLEAR LID' }).click()
+  await page.getByRole('tab', { name: /OUTER FRONT/ }).click()
   await page.getByRole('button', { name: 'Hide craft controls' }).click()
   const caseStrokeStarted = performance.now()
   await page.mouse.move(bounds.x + bounds.width * .27, bounds.y + bounds.height * .46)
@@ -119,7 +119,7 @@ try {
   await page.locator('.case-sticker-collection input[type="file"]').setInputFiles(resolve(libraryRoot, 'Calibration Signals', 'cover.png'))
   await page.waitForTimeout(300)
   assert(await page.locator('.case-sticker-collection article').count() === 1, 'Imported sticker art should be retained in the separately managed reusable collection.')
-  await page.getByRole('tab', { name: 'PAPER INSERT' }).click()
+  await page.getByRole('tab', { name: /PAPER INSERT/ }).click()
   await page.locator('.case-sticker-collection article > button').first().dragTo(scene, { targetPosition: { x: bounds.width * .72, y: bounds.height * .48 } })
   await page.waitForFunction(() => document.querySelector('.case-canvas')?.getAttribute('data-craft-physical-count') === '2')
 
