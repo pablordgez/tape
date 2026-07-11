@@ -24,6 +24,11 @@ interface AlbumSpineProps {
   onSelect: (albumId: string) => void
 }
 
+const SPINE_MIN_WIDTH = 120
+const SPINE_MAX_WIDTH = 154
+const SPINE_VIEWPORT_RATIO = 0.105
+const SPINE_GAP = 9
+
 function CraftSpine({ document }: { document: ArtworkDocument }): React.JSX.Element {
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
@@ -74,12 +79,12 @@ const AlbumSpine = memo(function AlbumSpine({ album, index, onSelect }: AlbumSpi
 
 function VirtualAlbumRow({ albums, onSelect }: { albums: LibraryAlbum[]; onSelect: (albumId: string) => void }): React.JSX.Element {
   const rowRef = useRef<HTMLDivElement>(null)
-  const [layout, setLayout] = useState<{ itemWidth: number; window: VirtualWindow }>({ itemWidth: 121, window: { start: 0, end: Math.min(20, albums.length) } })
+  const [layout, setLayout] = useState<{ itemWidth: number; window: VirtualWindow }>({ itemWidth: SPINE_MAX_WIDTH + SPINE_GAP, window: { start: 0, end: Math.min(20, albums.length) } })
 
   const recalculate = useCallback(() => {
     const row = rowRef.current
     if (!row) return
-    const itemWidth = Math.min(114, Math.max(84, window.innerWidth * 0.083)) + 7
+    const itemWidth = Math.min(SPINE_MAX_WIDTH, Math.max(SPINE_MIN_WIDTH, window.innerWidth * SPINE_VIEWPORT_RATIO)) + SPINE_GAP
     const nextWindow = virtualWindow(albums.length, row.scrollLeft, row.clientWidth, itemWidth)
     setLayout((current) => current.itemWidth === itemWidth && current.window.start === nextWindow.start && current.window.end === nextWindow.end
       ? current
