@@ -225,6 +225,10 @@ try {
     await modeCanvas.waitFor()
     const frame = await modeCanvas.screenshot()
     assert(frame.byteLength > 4_000, `${mode} should render a substantive audio-driven frame.`)
+    if (mode === 'oscilloscope') {
+      await page.waitForTimeout(180)
+      assert(sha(await modeCanvas.screenshot()) !== sha(frame), 'The oscilloscope history should visibly travel from right to left as new audio arrives.')
+    }
     visualizerHashes.add(sha(frame))
   }
   assert(visualizerHashes.size === 5, `All five visualizers should produce distinct rendered frames; received ${visualizerHashes.size}.`)

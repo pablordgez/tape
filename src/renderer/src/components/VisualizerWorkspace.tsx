@@ -1,6 +1,7 @@
 import { Activity, AudioWaveform, BarChart3, ExternalLink, Gauge, Orbit, Palette, Sparkles, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ComponentType } from 'react'
 import { useAudioEngine } from '../audio/AudioEngine'
+import { appendWaveformHistory, averageSignalBand, type WaveformEnvelopePoint } from '../audio/visualizerMath'
 import { useTapeStore, type VisualizerFps, type VisualizerMode, type VisualizerPalette } from '../store/useTapeStore'
 
 export type { VisualizerMode } from '../store/useTapeStore'
@@ -78,46 +79,47 @@ function useAnimation(draw: (canvas: HTMLCanvasElement) => void, dependencies: r
   return ref
 }
 
-export function findOscilloscopeTrigger(data: Float32Array, windowLength: number): number {
-  const searchEnd = Math.max(1, data.length - windowLength)
-  for (let index = 1; index < searchEnd; index += 1) {
-    if (data[index - 1]! <= 0 && data[index]! > 0) return index
-  }
-  return 0
-}
-
 function FullOscilloscope(): React.JSX.Element {
   const { leftAnalyser, rightAnalyser } = useAudioEngine()
   const { safe, palette, intensity, fps } = useVisualizerSettings()
   const left = useRef<Float32Array<ArrayBuffer> | null>(null)
   const right = useRef<Float32Array<ArrayBuffer> | null>(null)
+  const leftHistory = useRef<WaveformEnvelopePoint[]>([])
+  const rightHistory = useRef<WaveformEnvelopePoint[]>([])
+  const lastRevision = useRef(-1)
   const ref = useAnimation((canvas) => {
     const fit = fitCanvas(canvas)
     if (!fit || !leftAnalyser || !rightAnalyser) return
     left.current ??= new Float32Array(leftAnalyser.fftSize)
     right.current ??= new Float32Array(rightAnalyser.fftSize)
-    leftAnalyser.getFloatTimeDomainData(left.current)
-    rightAnalyser.getFloatTimeDomainData(right.current)
     const { context, width, height, ratio } = fit
-    context.fillStyle = 'rgba(8, 10, 8, 0.26)'
+    const historyLimit = Math.max(120, Math.floor(width / (2 * ratio)))
+    if (leftAnalyser.revision !== lastRevision.current) {
+      leftAnalyser.getFloatTimeDomainData(left.current)
+      rightAnalyser.getFloatTimeDomainData(right.current)
+      appendWaveformHistory(leftHistory.current, left.current, 6, historyLimit)
+      appendWaveformHistory(rightHistory.current, right.current, 6, historyLimit)
+      lastRevision.current = leftAnalyser.revision
+    }
+    context.fillStyle = '#080a08'
     context.fillRect(0, 0, width, height)
     context.strokeStyle = 'rgba(196, 165, 123, .14)'
     context.lineWidth = ratio
     for (const center of [0.27, 0.73]) {
       context.beginPath(); context.moveTo(0, height * center); context.lineTo(width, height * center); context.stroke()
     }
-    const drawChannel = (samples: Float32Array, center: number, color: string, label: string): void => {
-      const windowLength = Math.min(512, samples.length)
-      const start = findOscilloscopeTrigger(samples, windowLength)
+    const drawChannel = (history: WaveformEnvelopePoint[], center: number, color: string, label: string): void => {
       context.strokeStyle = color
-      context.lineWidth = 1.5 * ratio
+      context.lineWidth = Math.max(1, 1.15 * ratio)
       context.shadowColor = safe ? 'transparent' : color
-      context.shadowBlur = safe ? 0 : 10 * intensity * ratio
+      context.shadowBlur = safe ? 0 : 7 * intensity * ratio
       context.beginPath()
-      for (let index = 0; index < windowLength; index += 1) {
-        const x = index / (windowLength - 1) * width
-        const y = height * (center + (samples[start + index] ?? 0) * 0.2 * intensity)
-        if (index === 0) context.moveTo(x, y); else context.lineTo(x, y)
+      const startX = width - history.length / historyLimit * width
+      for (let index = 0; index < history.length; index += 1) {
+        const point = history[index]!
+        const x = startX + index / Math.max(1, historyLimit - 1) * width
+        context.moveTo(x, height * (center + point.minimum * .2 * intensity))
+        context.lineTo(x, height * (center + point.maximum * .2 * intensity))
       }
       context.stroke()
       context.shadowBlur = 0
@@ -125,8 +127,10 @@ function FullOscilloscope(): React.JSX.Element {
       context.font = `${11 * ratio}px IBM Plex Mono`
       context.fillText(label, 9 * ratio, (center - 0.17) * height)
     }
-    drawChannel(left.current, 0.27, safe ? '#c4a57b' : palette.primary, 'L')
-    drawChannel(right.current, 0.73, safe ? '#ad9877' : palette.secondary, 'R')
+    drawChannel(leftHistory.current, 0.27, safe ? '#c4a57b' : palette.primary, 'L')
+    drawChannel(rightHistory.current, 0.73, safe ? '#ad9877' : palette.secondary, 'R')
+    context.fillStyle = safe ? '#8d7960' : palette.primary
+    context.fillRect(width - 2 * ratio, 0, 2 * ratio, height)
   }, [leftAnalyser, rightAnalyser, safe, palette, intensity], fps)
   return <canvas ref={ref} className="visualizer-canvas" data-visualizer-canvas="oscilloscope" />
 }
@@ -237,9 +241,10 @@ const FRAGMENT_SHADER = `#version 300 es
 precision highp float;
 uniform vec2 u_resolution;
 uniform float u_time;
-uniform float u_low;
-uniform float u_mid;
-uniform float u_high;
+uniform float u_energy;
+uniform float u_bass;
+uniform float u_air;
+uniform float u_beat;
 uniform float u_safe;
 uniform float u_intensity;
 uniform vec3 u_primary;
@@ -251,15 +256,16 @@ void main() {
   float radius = length(uv);
   float angle = atan(uv.y, uv.x);
   float folds = u_safe > 0.5 ? 4.0 : 7.0;
-  float pulse = sin(radius * (13.0 + u_mid * 16.0) - u_time * (0.7 + u_low * 2.2));
-  float fan = cos(angle * folds + u_time * 0.23 + radius * 4.0);
-  float ribbons = sin((uv.x + uv.y) * (5.0 + u_high * 9.0) + u_time * 0.38);
-  float field = smoothstep(0.13, 0.94, 0.5 + 0.28 * pulse + 0.19 * fan + 0.15 * ribbons);
+  float pulse = sin(radius * 14.0 - u_time * 1.15);
+  float fan = cos(angle * folds + u_time * 0.17 + radius * 3.8);
+  float ribbons = sin((uv.x + uv.y) * 6.2 + u_time * 0.24);
+  float field = smoothstep(0.16, 0.91, 0.5 + 0.27 * pulse + 0.18 * fan + 0.12 * ribbons);
+  float beatRing = exp(-abs(radius - (0.28 + u_beat * 0.28)) * 13.0) * u_beat;
   vec3 ink = vec3(0.025, 0.018, 0.012);
   vec3 ember = u_safe > 0.5 ? vec3(0.55, 0.40, 0.24) : u_primary;
   vec3 teal = u_safe > 0.5 ? vec3(0.20, 0.29, 0.26) : u_secondary;
-  vec3 color = mix(ink, mix(ember, teal, 0.5 + 0.5 * sin(angle * 2.0 + u_time * 0.18)), field);
-  color *= smoothstep(1.55, 0.08, radius) * (0.4 + u_intensity * 0.55 + u_low * 0.55);
+  vec3 color = mix(ink, mix(ember, teal, 0.42 + u_air * 0.22 + 0.18 * sin(angle * 2.0 + u_time * 0.18)), field);
+  color *= smoothstep(1.55, 0.08, radius) * (0.34 + u_intensity * 0.42 + u_energy * 0.72 + u_bass * 0.18 + beatRing * 0.5);
   outColor = vec4(color, 1.0);
 }
 `
@@ -303,24 +309,21 @@ function ClassicShader({ onUnavailable }: { onUnavailable: () => void }): React.
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW)
     const frequencyData = new Uint8Array(analyser.frequencyBinCount)
+    const timeData = new Float32Array(analyser.fftSize)
     const uniforms = {
       resolution: gl.getUniformLocation(program, 'u_resolution'),
       time: gl.getUniformLocation(program, 'u_time'),
-      low: gl.getUniformLocation(program, 'u_low'),
-      mid: gl.getUniformLocation(program, 'u_mid'),
-      high: gl.getUniformLocation(program, 'u_high'),
+      energy: gl.getUniformLocation(program, 'u_energy'),
+      bass: gl.getUniformLocation(program, 'u_bass'),
+      air: gl.getUniformLocation(program, 'u_air'),
+      beat: gl.getUniformLocation(program, 'u_beat'),
       safe: gl.getUniformLocation(program, 'u_safe'),
       intensity: gl.getUniformLocation(program, 'u_intensity'),
       primary: gl.getUniformLocation(program, 'u_primary'),
       secondary: gl.getUniformLocation(program, 'u_secondary')
     }
-    const average = (start: number, end: number): number => {
-      let sum = 0
-      for (let index = start; index < end; index += 1) sum += frequencyData[index] ?? 0
-      return sum / Math.max(1, end - start) / 255
-    }
     let frame = 0
-    const smoothed = { low: 0, mid: 0, high: 0 }
+    const envelope = { energy: 0, bass: 0, air: 0, fastBass: 0, slowBass: 0, beat: 0 }
     const startedAt = performance.now()
     let lastDraw = -Infinity
     const interval = 1000 / fps
@@ -336,18 +339,28 @@ function ClassicShader({ onUnavailable }: { onUnavailable: () => void }): React.
         canvas.height = height
       }
       analyser.getByteFrequencyData(frequencyData)
+      analyser.getFloatTimeDomainData(timeData)
       gl.viewport(0, 0, width, height)
       gl.useProgram(program)
       gl.enableVertexAttribArray(positionLocation)
       gl.vertexAttribPointer(positionLocation, 2, gl.FLOAT, false, 0, 0)
       gl.uniform2f(uniforms.resolution, width, height)
       gl.uniform1f(uniforms.time, staticBackground ? 0 : (performance.now() - startedAt) / 1000)
-      smoothed.low += (average(0, Math.floor(frequencyData.length * 0.32)) - smoothed.low) * 0.12
-      smoothed.mid += (average(Math.floor(frequencyData.length * 0.32), Math.floor(frequencyData.length * 0.68)) - smoothed.mid) * 0.12
-      smoothed.high += (average(Math.floor(frequencyData.length * 0.68), frequencyData.length) - smoothed.high) * 0.12
-      gl.uniform1f(uniforms.low, smoothed.low)
-      gl.uniform1f(uniforms.mid, smoothed.mid)
-      gl.uniform1f(uniforms.high, smoothed.high)
+      let squareSum = 0
+      for (const sample of timeData) squareSum += sample * sample
+      const energyTarget = Math.min(1, Math.sqrt(squareSum / timeData.length) * 3.4)
+      const bassTarget = Math.max(0, Math.min(1, (averageSignalBand(frequencyData, 0, .34) - .28) * 1.75))
+      const airTarget = Math.max(0, Math.min(1, (averageSignalBand(frequencyData, .7, 1) - .24) * 1.55))
+      envelope.energy += (energyTarget - envelope.energy) * (energyTarget > envelope.energy ? .16 : .045)
+      envelope.bass += (bassTarget - envelope.bass) * .09
+      envelope.air += (airTarget - envelope.air) * .055
+      envelope.fastBass += (bassTarget - envelope.fastBass) * .24
+      envelope.slowBass += (bassTarget - envelope.slowBass) * .018
+      envelope.beat = Math.max(envelope.beat * .88, Math.max(0, envelope.fastBass - envelope.slowBass) * 2.4)
+      gl.uniform1f(uniforms.energy, envelope.energy)
+      gl.uniform1f(uniforms.bass, envelope.bass)
+      gl.uniform1f(uniforms.air, envelope.air)
+      gl.uniform1f(uniforms.beat, Math.min(1, envelope.beat))
       gl.uniform1f(uniforms.safe, safe ? 1 : 0)
       gl.uniform1f(uniforms.intensity, intensity)
       gl.uniform3f(uniforms.primary, ...palette.primaryRgb)
@@ -371,15 +384,27 @@ function ClassicCanvas(): React.JSX.Element {
   const { analyser } = useAudioEngine()
   const { safe, palette, intensity, fps } = useVisualizerSettings()
   const data = useRef<Uint8Array<ArrayBuffer> | null>(null)
+  const timeData = useRef<Float32Array<ArrayBuffer> | null>(null)
   const smoothed = useRef<Float32Array<ArrayBuffer> | null>(null)
+  const envelope = useRef({ energy: 0, fastBass: 0, slowBass: 0, beat: 0 })
   const ref = useAnimation((canvas) => {
     const fit = fitCanvas(canvas)
     if (!fit || !analyser) return
     data.current ??= new Uint8Array(analyser.frequencyBinCount)
+    timeData.current ??= new Float32Array(analyser.fftSize)
     smoothed.current ??= new Float32Array(analyser.frequencyBinCount)
     analyser.getByteFrequencyData(data.current)
+    analyser.getFloatTimeDomainData(timeData.current)
     const smoothData = smoothed.current
-    for (let index = 0; index < data.current.length; index += 1) smoothData[index] = (smoothData[index] ?? 0) + ((data.current[index] ?? 0) - (smoothData[index] ?? 0)) * 0.12
+    for (let index = 0; index < data.current.length; index += 1) smoothData[index] = (smoothData[index] ?? 0) + ((data.current[index] ?? 0) - (smoothData[index] ?? 0)) * 0.055
+    let squareSum = 0
+    for (const sample of timeData.current) squareSum += sample * sample
+    const energyTarget = Math.min(1, Math.sqrt(squareSum / timeData.current.length) * 3.4)
+    const bassTarget = Math.max(0, Math.min(1, (averageSignalBand(data.current, 0, .34) - .28) * 1.75))
+    envelope.current.energy += (energyTarget - envelope.current.energy) * (energyTarget > envelope.current.energy ? .16 : .045)
+    envelope.current.fastBass += (bassTarget - envelope.current.fastBass) * .24
+    envelope.current.slowBass += (bassTarget - envelope.current.slowBass) * .018
+    envelope.current.beat = Math.max(envelope.current.beat * .88, Math.max(0, envelope.current.fastBass - envelope.current.slowBass) * 2.4)
     const { context, width, height, ratio } = fit
     context.fillStyle = safe ? 'rgba(8, 10, 8, .3)' : 'rgba(6, 7, 8, .14)'
     context.fillRect(0, 0, width, height)
@@ -393,10 +418,10 @@ function ClassicCanvas(): React.JSX.Element {
       const bin = Math.floor(normalized * Math.min(data.current.length - 1, 260))
       const signal = (smoothData[bin] ?? 0) / 255
       const angle = normalized * Math.PI * 2 + performance.now() / (safe ? 90_000 : 18_000)
-      const inner = Math.min(width, height) * (0.08 + signal * 0.05)
-      const outer = inner + Math.min(width, height) * signal * (0.12 + intensity * 0.34)
+      const inner = Math.min(width, height) * (0.09 + envelope.current.beat * 0.025)
+      const outer = inner + Math.min(width, height) * (envelope.current.energy * .24 + signal * .08 + envelope.current.beat * .08) * intensity
       context.strokeStyle = index % 2 ? palette.primary : palette.secondary
-      context.globalAlpha = safe ? 0.34 : 0.18 + signal * intensity * 0.72
+      context.globalAlpha = safe ? 0.34 : 0.16 + envelope.current.energy * .58 + signal * .16
       context.beginPath()
       context.moveTo(centerX + Math.cos(angle) * inner, centerY + Math.sin(angle) * inner)
       context.lineTo(centerX + Math.cos(angle) * outer, centerY + Math.sin(angle) * outer)

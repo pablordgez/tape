@@ -7,6 +7,7 @@ import { useTapeStore } from '../store/useTapeStore'
 export interface AnalyserLike {
   fftSize: number
   frequencyBinCount: number
+  readonly revision: number
   getFloatTimeDomainData: (target: Float32Array<ArrayBuffer>) => void
   getByteFrequencyData: (target: Uint8Array<ArrayBuffer>) => void
 }
@@ -72,13 +73,16 @@ class NativeAnalyser implements AnalyserLike {
   readonly fftSize: number
   readonly frequencyBinCount: number
   private frame: NativeAnalysisFrame = INITIAL_ANALYSIS
+  private frameRevision = 0
+
+  get revision(): number { return this.frameRevision }
 
   constructor(private readonly channel: 'mono' | 'left' | 'right', fftSize: number) {
     this.fftSize = fftSize
     this.frequencyBinCount = fftSize / 2
   }
 
-  update(frame: NativeAnalysisFrame): void { this.frame = frame }
+  update(frame: NativeAnalysisFrame): void { this.frame = frame; this.frameRevision += 1 }
 
   getFloatTimeDomainData(target: Float32Array<ArrayBuffer>): void {
     const source = this.channel === 'left' ? this.frame.leftWaveform : this.channel === 'right' ? this.frame.rightWaveform : this.frame.waveform
