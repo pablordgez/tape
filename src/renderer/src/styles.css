@@ -577,9 +577,9 @@ p {
 }
 
 .back-button {
-  position: fixed;
+  position: absolute;
   z-index: 10;
-  top: 90px;
+  top: 18px;
   left: 28px;
   border: 0;
   background: transparent;

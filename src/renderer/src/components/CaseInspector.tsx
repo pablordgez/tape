@@ -82,11 +82,10 @@ export function CaseInspector({ album, selectedVolume, onSelectVolume, phase, de
 
   return (
     <main className="inspector-view">
-      <button className="back-button" onClick={() => onAction('BACK')}>
-        <ChevronLeft size={17} /> {t('case.back')}
-      </button>
-
       <section className="inspector-stage">
+        <button className="back-button" onClick={() => onAction('BACK')}>
+          <ChevronLeft size={17} /> {t('case.back')}
+        </button>
         <CassetteScene album={previewAlbum} isOpen={craftOpen || phase !== 'closed'} tapePlacement={craftOpen || !allocation ? 'absent' : phase === 'held' ? 'held' : phase === 'empty' ? 'absent' : 'case'} viewPreset={caseView} craft={craftOpen ? {
           document: craftDraft, tool: craftTool, color: craftColor, size: craftSize, selectedLayerId: selectedCraftLayerId, stickers,
           onDocument: updateCraft, onSelect: setSelectedCraftLayerId
