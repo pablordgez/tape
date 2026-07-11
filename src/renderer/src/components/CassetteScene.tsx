@@ -43,8 +43,9 @@ const CLOSED_ANGLE = 0
 const CASE_WIDTH = 4.42
 const CASE_HEIGHT = 2.68
 const CASE_SURFACE_Z = 0.42
-const LID_EXTERIOR_SURFACE_Z = 0.12
+const CASE_INK_Z = 0.44
 const LID_EXTERIOR_DECOR_Z = 0.14
+const LID_EXTERIOR_INK_Z = 0.16
 const EMPTY_CRAFT: ArtworkDocument = { version: 2, background: '#ffffff', transparent: true, layers: [] }
 const craftLayerId = (): string => globalThis.crypto?.randomUUID?.() ?? `craft-${Date.now()}-${Math.random().toString(16).slice(2)}`
 
@@ -592,7 +593,7 @@ function CaseObject({ album, isOpen, tapePlacement, craft, reducedMotion, onHing
       <group>
         <mesh castShadow receiveShadow><boxGeometry args={[4.8, 3.05, 0.48]} /><meshPhysicalMaterial color="#c9c7bc" transparent opacity={0.27} roughness={0.2} transmission={0.42} depthWrite={false} /></mesh>
         <mesh position={[0, 0, 0.27]}><planeGeometry args={[CASE_WIDTH, CASE_HEIGHT]} /><meshStandardMaterial map={artworkTexture} roughness={0.78} /></mesh>
-        <CraftStrokeSurface document={craft?.document ?? album.appearance?.craft ?? EMPTY_CRAFT} surface="jcard" craft={craft} position={[0, 0, .405]} hitRef={jcardSurface} />
+        <CraftStrokeSurface document={craft?.document ?? album.appearance?.craft ?? EMPTY_CRAFT} surface="jcard" craft={craft} position={[0, 0, CASE_INK_Z]} hitRef={jcardSurface} />
         {[-1.47, 1.47].map((y) => <mesh key={`tray-horizontal-${y}`} position={[0, y, 0.39]} castShadow><boxGeometry args={[4.86, 0.16, 0.3]} /><meshPhysicalMaterial color="#dddcd5" transparent opacity={0.56} roughness={0.18} transmission={0.32} /></mesh>)}
         {[-2.35, 2.35].map((x) => <mesh key={`tray-vertical-${x}`} position={[x, 0, 0.39]} castShadow><boxGeometry args={[0.16, 2.82, 0.3]} /><meshPhysicalMaterial color="#dddcd5" transparent opacity={0.54} roughness={0.18} transmission={0.34} /></mesh>)}
         <mesh position={[-2.26, 0, 0.48]} castShadow><boxGeometry args={[0.26, 2.96, 0.3]} /><meshPhysicalMaterial color="#bfc0bb" transparent opacity={0.68} roughness={0.24} transmission={0.22} /></mesh>
@@ -612,7 +613,7 @@ function CaseObject({ album, isOpen, tapePlacement, craft, reducedMotion, onHing
       })}
       {tapePlacement !== 'absent' ? <CassetteBody album={album} placement={tapePlacement} reducedMotion={reducedMotion} onMotion={onTapeMotion} /> : null}
       <HingedLid isOpen={isOpen} reducedMotion={reducedMotion} onState={onHingeState} onToggle={onToggleCase} onAngle={onHingeAngle}>
-        <CraftStrokeSurface document={craft?.document ?? album.appearance?.craft ?? EMPTY_CRAFT} surface="case-front" craft={craft} position={[0, 0, LID_EXTERIOR_SURFACE_Z]} hitRef={caseFrontSurface} />
+        <CraftStrokeSurface document={craft?.document ?? album.appearance?.craft ?? EMPTY_CRAFT} surface="case-front" craft={craft} position={[0, 0, LID_EXTERIOR_INK_Z]} hitRef={caseFrontSurface} />
         {(craft?.document ?? album.appearance?.craft)?.layers.filter((layer): layer is ArtworkPaperLayer | ArtworkStickerLayer => layer.surface === 'case-front' && layer.visible && (layer.kind === 'paper' || layer.kind === 'sticker')).map((layer) => {
           const handlers = {
             selected: craft?.selectedLayerId === layer.id,
