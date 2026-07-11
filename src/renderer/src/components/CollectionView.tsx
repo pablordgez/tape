@@ -24,10 +24,10 @@ interface AlbumSpineProps {
   onSelect: (albumId: string) => void
 }
 
-const SPINE_MIN_WIDTH = 120
-const SPINE_MAX_WIDTH = 154
-const SPINE_VIEWPORT_RATIO = 0.105
-const SPINE_GAP = 9
+const SPINE_MIN_WIDTH = 84
+const SPINE_MAX_WIDTH = 114
+const SPINE_VIEWPORT_RATIO = 0.083
+const SPINE_GAP = 7
 
 function CraftSpine({ document }: { document: ArtworkDocument }): React.JSX.Element {
   const ref = useRef<HTMLCanvasElement>(null)
