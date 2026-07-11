@@ -27,7 +27,7 @@ export const VISUALIZER_MODES: readonly VisualizerDefinition[] = [
 ]
 
 const VISUALIZER_PALETTES: Record<VisualizerPalette, { label: string; primary: string; secondary: string; primaryRgb: readonly [number, number, number]; secondaryRgb: readonly [number, number, number]; hue: number }> = {
-  ember: { label: 'Ember', primary: '#ff9b50', secondary: '#57d9b0', primaryRgb: [1, 0.33, 0.08], secondaryRgb: [0.02, 0.72, 0.5], hue: 24 },
+  ember: { label: 'Ember', primary: '#ff9b50', secondary: '#ffd078', primaryRgb: [1, 0.33, 0.08], secondaryRgb: [1, 0.62, 0.18], hue: 24 },
   phosphor: { label: 'Phosphor', primary: '#9bf58a', secondary: '#d6ff9a', primaryRgb: [0.28, 0.92, 0.22], secondaryRgb: [0.68, 1, 0.32], hue: 108 },
   ice: { label: 'Ice', primary: '#86dfff', secondary: '#b7a5ff', primaryRgb: [0.18, 0.72, 1], secondaryRgb: [0.47, 0.35, 1], hue: 194 },
   ultraviolet: { label: 'Ultraviolet', primary: '#d78cff', secondary: '#ff6c9e', primaryRgb: [0.67, 0.2, 1], secondaryRgb: [1, 0.14, 0.42], hue: 282 }
@@ -78,31 +78,56 @@ function useAnimation(draw: (canvas: HTMLCanvasElement) => void, dependencies: r
   return ref
 }
 
+export function findOscilloscopeTrigger(data: Float32Array, windowLength: number): number {
+  const searchEnd = Math.max(1, data.length - windowLength)
+  for (let index = 1; index < searchEnd; index += 1) {
+    if (data[index - 1]! <= 0 && data[index]! > 0) return index
+  }
+  return 0
+}
+
 function FullOscilloscope(): React.JSX.Element {
-  const { analyser } = useAudioEngine()
+  const { leftAnalyser, rightAnalyser } = useAudioEngine()
   const { safe, palette, intensity, fps } = useVisualizerSettings()
-  const data = useRef<Float32Array<ArrayBuffer> | null>(null)
+  const left = useRef<Float32Array<ArrayBuffer> | null>(null)
+  const right = useRef<Float32Array<ArrayBuffer> | null>(null)
   const ref = useAnimation((canvas) => {
     const fit = fitCanvas(canvas)
-    if (!fit || !analyser) return
-    data.current ??= new Float32Array(analyser.fftSize)
-    analyser.getFloatTimeDomainData(data.current)
+    if (!fit || !leftAnalyser || !rightAnalyser) return
+    left.current ??= new Float32Array(leftAnalyser.fftSize)
+    right.current ??= new Float32Array(rightAnalyser.fftSize)
+    leftAnalyser.getFloatTimeDomainData(left.current)
+    rightAnalyser.getFloatTimeDomainData(right.current)
     const { context, width, height, ratio } = fit
     context.fillStyle = 'rgba(8, 10, 8, 0.26)'
     context.fillRect(0, 0, width, height)
-    context.strokeStyle = safe ? '#c4a57b' : palette.primary
-    context.lineWidth = 1.6 * ratio
-    context.shadowColor = safe ? 'transparent' : palette.primary
-    context.shadowBlur = safe ? 0 : 14 * intensity * ratio
-    context.beginPath()
-    for (let index = 0; index < data.current.length; index += 1) {
-      const x = index / (data.current.length - 1) * width
-      const y = height * (0.5 + data.current[index]! * 0.43 * intensity)
-      if (index === 0) context.moveTo(x, y)
-      else context.lineTo(x, y)
+    context.strokeStyle = 'rgba(196, 165, 123, .14)'
+    context.lineWidth = ratio
+    for (const center of [0.27, 0.73]) {
+      context.beginPath(); context.moveTo(0, height * center); context.lineTo(width, height * center); context.stroke()
     }
-    context.stroke()
-  }, [analyser, safe, palette, intensity], fps)
+    const drawChannel = (samples: Float32Array, center: number, color: string, label: string): void => {
+      const windowLength = Math.min(512, samples.length)
+      const start = findOscilloscopeTrigger(samples, windowLength)
+      context.strokeStyle = color
+      context.lineWidth = 1.5 * ratio
+      context.shadowColor = safe ? 'transparent' : color
+      context.shadowBlur = safe ? 0 : 10 * intensity * ratio
+      context.beginPath()
+      for (let index = 0; index < windowLength; index += 1) {
+        const x = index / (windowLength - 1) * width
+        const y = height * (center + (samples[start + index] ?? 0) * 0.2 * intensity)
+        if (index === 0) context.moveTo(x, y); else context.lineTo(x, y)
+      }
+      context.stroke()
+      context.shadowBlur = 0
+      context.fillStyle = color
+      context.font = `${11 * ratio}px IBM Plex Mono`
+      context.fillText(label, 9 * ratio, (center - 0.17) * height)
+    }
+    drawChannel(left.current, 0.27, safe ? '#c4a57b' : palette.primary, 'L')
+    drawChannel(right.current, 0.73, safe ? '#ad9877' : palette.secondary, 'R')
+  }, [leftAnalyser, rightAnalyser, safe, palette, intensity], fps)
   return <canvas ref={ref} className="visualizer-canvas" data-visualizer-canvas="oscilloscope" />
 }
 
@@ -123,7 +148,7 @@ function Spectrum(): React.JSX.Element {
     const barWidth = width / bars - gap
     for (let bar = 0; bar < bars; bar += 1) {
       const normalized = bar / Math.max(1, bars - 1)
-      const bin = Math.min(data.current.length - 1, Math.floor((normalized ** 2.15) * data.current.length * 0.76))
+      const bin = Math.min(data.current.length - 1, Math.round(normalized * (data.current.length - 1)))
       const value = (data.current[bin] ?? 0) / 255
       const barHeight = Math.max(1, value * height * 0.82 * intensity)
       const hue = safe ? 34 : palette.hue + normalized * 34
@@ -150,7 +175,7 @@ function Waterfall(): React.JSX.Element {
     const stops = 80
     for (let stop = 0; stop <= stops; stop += 1) {
       const normalized = stop / stops
-      const bin = Math.min(data.current.length - 1, Math.floor((normalized ** 2.05) * data.current.length * 0.74))
+      const bin = Math.min(data.current.length - 1, Math.round(normalized * (data.current.length - 1)))
       const value = (data.current[bin] ?? 0) / 255
       const lightness = safe ? 12 + value * 38 : 5 + value * 64 * intensity
       gradient.addColorStop(normalized, `hsl(${safe ? 32 : palette.hue - value * 48}, ${safe ? 35 : 84}%, ${lightness}%)`)
@@ -295,6 +320,7 @@ function ClassicShader({ onUnavailable }: { onUnavailable: () => void }): React.
       return sum / Math.max(1, end - start) / 255
     }
     let frame = 0
+    const smoothed = { low: 0, mid: 0, high: 0 }
     const startedAt = performance.now()
     let lastDraw = -Infinity
     const interval = 1000 / fps
@@ -316,9 +342,12 @@ function ClassicShader({ onUnavailable }: { onUnavailable: () => void }): React.
       gl.vertexAttribPointer(positionLocation, 2, gl.FLOAT, false, 0, 0)
       gl.uniform2f(uniforms.resolution, width, height)
       gl.uniform1f(uniforms.time, staticBackground ? 0 : (performance.now() - startedAt) / 1000)
-      gl.uniform1f(uniforms.low, average(1, 18))
-      gl.uniform1f(uniforms.mid, average(18, 90))
-      gl.uniform1f(uniforms.high, average(90, 240))
+      smoothed.low += (average(0, Math.floor(frequencyData.length * 0.32)) - smoothed.low) * 0.12
+      smoothed.mid += (average(Math.floor(frequencyData.length * 0.32), Math.floor(frequencyData.length * 0.68)) - smoothed.mid) * 0.12
+      smoothed.high += (average(Math.floor(frequencyData.length * 0.68), frequencyData.length) - smoothed.high) * 0.12
+      gl.uniform1f(uniforms.low, smoothed.low)
+      gl.uniform1f(uniforms.mid, smoothed.mid)
+      gl.uniform1f(uniforms.high, smoothed.high)
       gl.uniform1f(uniforms.safe, safe ? 1 : 0)
       gl.uniform1f(uniforms.intensity, intensity)
       gl.uniform3f(uniforms.primary, ...palette.primaryRgb)
@@ -342,11 +371,15 @@ function ClassicCanvas(): React.JSX.Element {
   const { analyser } = useAudioEngine()
   const { safe, palette, intensity, fps } = useVisualizerSettings()
   const data = useRef<Uint8Array<ArrayBuffer> | null>(null)
+  const smoothed = useRef<Float32Array<ArrayBuffer> | null>(null)
   const ref = useAnimation((canvas) => {
     const fit = fitCanvas(canvas)
     if (!fit || !analyser) return
     data.current ??= new Uint8Array(analyser.frequencyBinCount)
+    smoothed.current ??= new Float32Array(analyser.frequencyBinCount)
     analyser.getByteFrequencyData(data.current)
+    const smoothData = smoothed.current
+    for (let index = 0; index < data.current.length; index += 1) smoothData[index] = (smoothData[index] ?? 0) + ((data.current[index] ?? 0) - (smoothData[index] ?? 0)) * 0.12
     const { context, width, height, ratio } = fit
     context.fillStyle = safe ? 'rgba(8, 10, 8, .3)' : 'rgba(6, 7, 8, .14)'
     context.fillRect(0, 0, width, height)
@@ -358,7 +391,7 @@ function ClassicCanvas(): React.JSX.Element {
     for (let index = 0; index < spokes; index += 1) {
       const normalized = index / spokes
       const bin = Math.floor(normalized * Math.min(data.current.length - 1, 260))
-      const signal = (data.current[bin] ?? 0) / 255
+      const signal = (smoothData[bin] ?? 0) / 255
       const angle = normalized * Math.PI * 2 + performance.now() / (safe ? 90_000 : 18_000)
       const inner = Math.min(width, height) * (0.08 + signal * 0.05)
       const outer = inner + Math.min(width, height) * signal * (0.12 + intensity * 0.34)

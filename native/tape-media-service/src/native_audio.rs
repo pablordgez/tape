@@ -182,7 +182,7 @@ impl<S: Source> ProcessingSource<S> {
             frame_offset: 0,
             balance_bits,
             published_analysis,
-            collector: AnalysisCollector::new(),
+            collector: AnalysisCollector::new(sample_rate),
             current_index,
             track_index,
             ended: false,
@@ -274,7 +274,7 @@ impl<S: Source> Source for ProcessingSource<S> {
         self.frame.clear();
         self.frame_offset = 0;
         self.ended = false;
-        self.collector = AnalysisCollector::new();
+        self.collector = AnalysisCollector::new(self.sample_rate);
         if let Ok(mut analysis) = self.published_analysis.lock() {
             *analysis = AnalysisFrame::default();
         }
@@ -295,15 +295,19 @@ struct AnalysisCollector {
     correlation: f32,
     fft: Arc<dyn Fft<f32>>,
     fft_buffer: Vec<Complex32>,
+    sample_rate: u32,
 }
 
 impl AnalysisCollector {
-    fn new() -> Self {
+    const FFT_SIZE: usize = 2048;
+    const PUBLISH_INTERVAL: usize = 1024;
+
+    fn new(sample_rate: u32) -> Self {
         let mut planner = FftPlanner::new();
         Self {
-            waveform: vec![0.0; 256],
-            left_waveform: vec![0.0; 256],
-            right_waveform: vec![0.0; 256],
+            waveform: vec![0.0; Self::FFT_SIZE],
+            left_waveform: vec![0.0; Self::FFT_SIZE],
+            right_waveform: vec![0.0; Self::FFT_SIZE],
             cursor: 0,
             frames: 0,
             left_square: 0.0,
@@ -311,8 +315,9 @@ impl AnalysisCollector {
             left_peak: 0.0,
             right_peak: 0.0,
             correlation: 0.0,
-            fft: planner.plan_fft_forward(256),
-            fft_buffer: vec![Complex32::new(0.0, 0.0); 256],
+            fft: planner.plan_fft_forward(Self::FFT_SIZE),
+            fft_buffer: vec![Complex32::new(0.0, 0.0); Self::FFT_SIZE],
+            sample_rate,
         }
     }
 
@@ -329,7 +334,7 @@ impl AnalysisCollector {
         self.left_peak = self.left_peak.max(left.abs());
         self.right_peak = self.right_peak.max(right.abs());
         self.correlation += left * right;
-        if self.frames < 512 {
+        if self.frames < Self::PUBLISH_INTERVAL {
             return;
         }
 
@@ -342,16 +347,46 @@ impl AnalysisCollector {
         let ordered_right: Vec<f32> = (0..self.right_waveform.len())
             .map(|offset| self.right_waveform[(self.cursor + offset) % self.right_waveform.len()])
             .collect();
-        for (target, sample) in self.fft_buffer.iter_mut().zip(ordered.iter().copied()) {
-            target.re = sample;
+        let window_denominator = (ordered.len() - 1) as f32;
+        for (index, (target, sample)) in self
+            .fft_buffer
+            .iter_mut()
+            .zip(ordered.iter().copied())
+            .enumerate()
+        {
+            let hann = 0.5
+                * (1.0
+                    - (2.0 * std::f32::consts::PI * index as f32 / window_denominator).cos());
+            target.re = sample * hann;
             target.im = 0.0;
         }
         self.fft.process(&mut self.fft_buffer);
+        let nyquist = self.sample_rate as f32 * 0.5;
+        let maximum_frequency = nyquist.min(20_000.0);
+        let minimum_frequency = 30.0_f32.min(maximum_frequency);
         let spectrum = (0..96)
             .map(|bin| {
-                let normalized = bin as f32 / 95.0;
-                let frequency_bin = (normalized.powf(2.0) * 127.0).round() as usize;
-                (self.fft_buffer[frequency_bin].norm() * 2.0 / ordered.len() as f32).clamp(0.0, 1.0)
+                let band_start = bin as f32 / 96.0;
+                let band_end = (bin + 1) as f32 / 96.0;
+                let start_frequency = minimum_frequency
+                    * (maximum_frequency / minimum_frequency).powf(band_start);
+                let end_frequency = minimum_frequency
+                    * (maximum_frequency / minimum_frequency).powf(band_end);
+                let start_bin = ((start_frequency / self.sample_rate as f32)
+                    * Self::FFT_SIZE as f32)
+                    .floor()
+                    .max(1.0) as usize;
+                let end_bin = ((end_frequency / self.sample_rate as f32)
+                    * Self::FFT_SIZE as f32)
+                    .ceil()
+                    .max((start_bin + 1) as f32) as usize;
+                let end_bin = end_bin.min(Self::FFT_SIZE / 2);
+                let peak = self.fft_buffer[start_bin..end_bin]
+                    .iter()
+                    .map(|value| value.norm() * 4.0 / Self::FFT_SIZE as f32)
+                    .fold(0.0_f32, f32::max);
+                let decibels = 20.0 * peak.max(0.000_001).log10();
+                ((decibels + 72.0) / 72.0).clamp(0.0, 1.0)
             })
             .collect();
         let frame_count = self.frames as f32;
@@ -378,5 +413,36 @@ impl AnalysisCollector {
         self.left_peak = 0.0;
         self.right_peak = 0.0;
         self.correlation = 0.0;
+    }
+}
+
+#[cfg(test)]
+mod analysis_tests {
+    use super::*;
+
+    #[test]
+    fn spectrum_places_a_tone_in_its_log_frequency_band() {
+        let sample_rate = 48_000;
+        let published = Arc::new(Mutex::new(AnalysisFrame::default()));
+        let mut collector = AnalysisCollector::new(sample_rate);
+        for frame in 0..AnalysisCollector::FFT_SIZE {
+            let sample = (2.0 * std::f32::consts::PI * 1_000.0 * frame as f32
+                / sample_rate as f32)
+                .sin()
+                * 0.5;
+            collector.push(&[sample, sample], &published);
+        }
+        let analysis = published.lock().expect("analysis frame").clone();
+        let peak_band = analysis
+            .spectrum
+            .iter()
+            .enumerate()
+            .max_by(|left, right| left.1.total_cmp(right.1))
+            .map(|(index, _)| index)
+            .expect("spectrum peak");
+
+        assert_eq!(analysis.waveform.len(), AnalysisCollector::FFT_SIZE);
+        assert!((48..=56).contains(&peak_band), "1 kHz peaked in band {peak_band}");
+        assert!(analysis.spectrum[peak_band] > 0.75);
     }
 }

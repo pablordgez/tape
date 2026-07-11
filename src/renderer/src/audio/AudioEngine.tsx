@@ -48,9 +48,9 @@ interface AudioEngineValue extends AudioStatus {
 }
 
 const INITIAL_ANALYSIS: NativeAnalysisFrame = {
-  waveform: Array(256).fill(0),
-  leftWaveform: Array(256).fill(0),
-  rightWaveform: Array(256).fill(0),
+  waveform: Array(2048).fill(0),
+  leftWaveform: Array(2048).fill(0),
+  rightWaveform: Array(2048).fill(0),
   spectrum: Array(96).fill(0),
   leftRms: 0,
   rightRms: 0,
@@ -92,9 +92,12 @@ class NativeAnalyser implements AnalyserLike {
     const source = this.frame.spectrum
     if (!source.length) { target.fill(0); return }
     for (let index = 0; index < target.length; index += 1) {
-      const normalized = index / Math.max(1, target.length - 1)
-      const sourceIndex = Math.min(source.length - 1, Math.floor(Math.sqrt(normalized) * (source.length - 1)))
-      target[index] = Math.round(Math.max(0, Math.min(1, source[sourceIndex] ?? 0)) * 255)
+      const sourcePosition = index / Math.max(1, target.length - 1) * (source.length - 1)
+      const lower = Math.floor(sourcePosition)
+      const upper = Math.min(source.length - 1, lower + 1)
+      const mix = sourcePosition - lower
+      const value = (source[lower] ?? 0) * (1 - mix) + (source[upper] ?? 0) * mix
+      target[index] = Math.round(Math.max(0, Math.min(1, value)) * 255)
     }
   }
 }

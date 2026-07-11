@@ -1,18 +1,20 @@
 import { useEffect, useRef } from 'react'
 import { useAudioEngine } from '../audio/AudioEngine'
 import { useTapeStore } from '../store/useTapeStore'
+import { findOscilloscopeTrigger } from './VisualizerWorkspace'
 
 export function Oscilloscope(): React.JSX.Element {
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const { analyser } = useAudioEngine()
+  const { leftAnalyser, rightAnalyser } = useAudioEngine()
   const safeVisualizers = useTapeStore((state) => state.safeVisualizers)
 
   useEffect(() => {
     const canvas = canvasRef.current
-    if (!canvas || !analyser) return undefined
+    if (!canvas || !leftAnalyser || !rightAnalyser) return undefined
     const context = canvas.getContext('2d')
     if (!context) return undefined
-    const data = new Float32Array(analyser.fftSize)
+    const left = new Float32Array(leftAnalyser.fftSize)
+    const right = new Float32Array(rightAnalyser.fftSize)
     let frame = 0
 
     const draw = (): void => {
@@ -23,25 +25,32 @@ export function Oscilloscope(): React.JSX.Element {
         canvas.width = width
         canvas.height = height
       }
-      analyser.getFloatTimeDomainData(data)
+      leftAnalyser.getFloatTimeDomainData(left)
+      rightAnalyser.getFloatTimeDomainData(right)
       context.clearRect(0, 0, width, height)
       context.strokeStyle = safeVisualizers ? '#b99168' : '#dd8b4d'
       context.lineWidth = ratio * 1.3
       context.shadowColor = safeVisualizers ? 'transparent' : 'rgba(221, 139, 77, 0.55)'
       context.shadowBlur = safeVisualizers ? 0 : 5 * ratio
-      context.beginPath()
-      for (let index = 0; index < data.length; index += 1) {
-        const x = index / (data.length - 1) * width
-        const y = (0.5 + data[index]! * 0.42) * height
-        if (index === 0) context.moveTo(x, y)
-        else context.lineTo(x, y)
+      const drawChannel = (data: Float32Array, center: number, color: string): void => {
+        const windowLength = Math.min(384, data.length)
+        const start = findOscilloscopeTrigger(data, windowLength)
+        context.strokeStyle = color
+        context.beginPath()
+        for (let index = 0; index < windowLength; index += 1) {
+          const x = index / (windowLength - 1) * width
+          const y = (center + (data[start + index] ?? 0) * 0.2) * height
+          if (index === 0) context.moveTo(x, y); else context.lineTo(x, y)
+        }
+        context.stroke()
       }
-      context.stroke()
+      drawChannel(left, 0.27, safeVisualizers ? '#b99168' : '#dd8b4d')
+      drawChannel(right, 0.73, safeVisualizers ? '#a58a70' : '#ffd078')
       frame = window.requestAnimationFrame(draw)
     }
     draw()
     return () => window.cancelAnimationFrame(frame)
-  }, [analyser, safeVisualizers])
+  }, [leftAnalyser, rightAnalyser, safeVisualizers])
 
   return <canvas className="scope-canvas" ref={canvasRef} aria-label="Live oscilloscope driven by the playing audio" />
 }
