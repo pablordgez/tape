@@ -79,7 +79,7 @@ function PhysicalPaper({ layer, selected, interactive, surfaceZ, onPointerDown, 
   useEffect(() => () => texture.dispose(), [texture])
   const transform = layerTransform(layer, surfaceZ)
   return <mesh position={transform.position} scale={transform.scale} rotation={[0, 0, -layer.rotation * Math.PI / 180]} raycast={interactive ? Mesh.prototype.raycast : () => null} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp}>
-    <planeGeometry args={[1, 1]} /><meshStandardMaterial map={texture} transparent opacity={layer.opacity} roughness={.94} emissive={selected ? '#5a2b18' : '#000000'} emissiveIntensity={selected ? .22 : 0} side={DoubleSide} />
+    <planeGeometry args={[1, 1]} /><meshStandardMaterial map={texture} transparent={layer.opacity < .999} opacity={layer.opacity} depthWrite roughness={.94} emissive={selected ? '#5a2b18' : '#000000'} emissiveIntensity={selected ? .22 : 0} side={DoubleSide} />
   </mesh>
 }
 
