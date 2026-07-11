@@ -459,7 +459,7 @@ export function VisualizerWorkspace({ mode, onModeChange, onClose }: VisualizerW
           <h2>{active?.label}</h2>
           <span>{active?.description}</span>
         </div>
-        <div className="visualizer-now"><i className={playing ? 'live' : ''} /><span>{currentTrack?.title ?? 'No signal'}</span></div>
+        <div className="visualizer-now"><i className={playing ? 'live' : ''} /><span>{currentTrack?.title ?? (playing ? 'Live audio' : 'No signal')}</span></div>
         {!detached ? <button className="visualizer-detach" onClick={() => void window.tapeDesktop?.openVisualizerWindow()} aria-label="Open visualizer in separate window"><ExternalLink size={17} /></button> : null}
         <button className="visualizer-close" onClick={onClose} aria-label="Close visualizers"><X size={20} /></button>
       </header>

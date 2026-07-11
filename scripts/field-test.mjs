@@ -237,6 +237,8 @@ try {
   await page.getByRole('button', { name: 'Open visualizer in separate window' }).click()
   const detachedVisualizer = await detachedWindowPromise
   await detachedVisualizer.waitForSelector('[data-visualizer-canvas="classic"]')
+  await detachedVisualizer.getByText('Live audio').waitFor()
+  assert(await detachedVisualizer.getByText('No signal').count() === 0, 'A detached visualizer must not report no signal while native playback is active.')
   const detachedFrame = await detachedVisualizer.locator('[data-visualizer-canvas="classic"]').screenshot()
   assert(detachedFrame.byteLength > 4_000, 'The detached visualizer should observe the same native analysis without owning playback.')
   assert((await page.evaluate(() => window.tapeDesktop.getTransportStatus())).phase === 'playing', 'Opening a detached visualizer must not disturb native playback.')
