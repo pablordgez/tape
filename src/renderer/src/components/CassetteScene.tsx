@@ -1,12 +1,15 @@
 import { ContactShadows, OrbitControls } from '@react-three/drei'
-import { Canvas, useFrame, useThree } from '@react-three/fiber'
+import { Canvas, useFrame, useLoader, useThree, type ThreeEvent } from '@react-three/fiber'
 import { CuboidCollider, Physics, RigidBody, interactionGroups, type RapierRigidBody } from '@react-three/rapier'
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
-import { CanvasTexture, Color, Euler, Quaternion, SRGBColorSpace, Vector3 } from 'three'
+import { CanvasTexture, Color, Euler, Mesh, Plane, Quaternion, SRGBColorSpace, TextureLoader, Vector2, Vector3 } from 'three'
 import type { Album } from '../data/albums'
 import { useTapeStore } from '../store/useTapeStore'
 import { useI18n } from '../i18n'
 import { ARTWORK_HEIGHT, ARTWORK_WIDTH, renderArtwork } from '../artwork/renderArtwork'
+import type { ArtworkDocument, ArtworkPaperLayer, ArtworkStickerLayer, ArtworkStrokeLayer } from '../domain/mixtape'
+import type { StickerAsset } from '../store/useStickerStore'
+import type { CaseCraftTool } from './CaseCraftControls'
 
 export type TapePlacement = 'case' | 'held' | 'absent'
 export type CaseViewPreset = 'front' | 'back' | 'spine'
@@ -19,11 +22,75 @@ interface CassetteSceneProps {
   tapePlacement: TapePlacement
   viewPreset?: CaseViewPreset
   onToggleCase?: () => void
+  craft?: CaseCraftSession
+}
+
+export interface CaseCraftSession {
+  document: ArtworkDocument
+  tool: CaseCraftTool
+  color: string
+  size: number
+  selectedLayerId: string | null
+  stickers: StickerAsset[]
+  onDocument: (document: ArtworkDocument) => void
+  onSelect: (layerId: string | null) => void
 }
 
 const OPEN_ANGLE = -3.02
 const HINGE_MIN_ANGLE = -3.1
 const CLOSED_ANGLE = 0
+const CASE_WIDTH = 4.42
+const CASE_HEIGHT = 2.68
+const CASE_SURFACE_Z = 0.42
+const craftLayerId = (): string => globalThis.crypto?.randomUUID?.() ?? `craft-${Date.now()}-${Math.random().toString(16).slice(2)}`
+
+function makePaperTexture(layer: ArtworkPaperLayer): CanvasTexture {
+  const canvas = document.createElement('canvas')
+  canvas.width = 320
+  canvas.height = 200
+  const context = canvas.getContext('2d')
+  if (context) {
+    context.fillStyle = layer.pattern === 'kraft' ? '#b6925f' : layer.color
+    context.fillRect(0, 0, canvas.width, canvas.height)
+    context.strokeStyle = layer.pattern === 'kraft' ? 'rgba(72,45,22,.18)' : 'rgba(69,91,113,.28)'
+    context.lineWidth = 1
+    if (layer.pattern === 'lined' || layer.pattern === 'grid') for (let y = 24; y < canvas.height; y += 24) { context.beginPath(); context.moveTo(0, y); context.lineTo(canvas.width, y); context.stroke() }
+    if (layer.pattern === 'grid') for (let x = 24; x < canvas.width; x += 24) { context.beginPath(); context.moveTo(x, 0); context.lineTo(x, canvas.height); context.stroke() }
+    if (layer.pattern === 'kraft') for (let index = 0; index < 50; index += 1) context.fillRect((index * 71) % 320, (index * 43) % 200, 20 + index % 31, 1)
+  }
+  const texture = new CanvasTexture(canvas)
+  texture.colorSpace = SRGBColorSpace
+  return texture
+}
+
+function layerTransform(layer: ArtworkPaperLayer | ArtworkStickerLayer): { position: [number, number, number]; scale: [number, number, number] } {
+  return {
+    position: [((layer.x + layer.width / 2) / ARTWORK_WIDTH - .5) * CASE_WIDTH, (.5 - (layer.y + layer.height / 2) / ARTWORK_HEIGHT) * CASE_HEIGHT, CASE_SURFACE_Z],
+    scale: [layer.width / ARTWORK_WIDTH * CASE_WIDTH, layer.height / ARTWORK_HEIGHT * CASE_HEIGHT, 1]
+  }
+}
+
+type CraftPointerEvent = ThreeEvent<PointerEvent>
+
+function PhysicalPaper({ layer, selected, onPointerDown, onPointerMove, onPointerUp }: { layer: ArtworkPaperLayer; selected: boolean; onPointerDown: (event: CraftPointerEvent) => void; onPointerMove: (event: CraftPointerEvent) => void; onPointerUp: (event: CraftPointerEvent) => void }): React.JSX.Element {
+  const texture = useMemo(() => makePaperTexture(layer), [layer.color, layer.pattern])
+  useEffect(() => () => texture.dispose(), [texture])
+  const transform = layerTransform(layer)
+  return <mesh position={transform.position} scale={transform.scale} rotation={[0, 0, -layer.rotation * Math.PI / 180]} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp}>
+    <planeGeometry args={[1, 1]} /><meshStandardMaterial map={texture} transparent opacity={layer.opacity} roughness={.94} emissive={selected ? '#5a2b18' : '#000000'} emissiveIntensity={selected ? .22 : 0} />
+  </mesh>
+}
+
+function PhysicalSticker({ layer, selected, onPointerDown, onPointerMove, onPointerUp }: { layer: ArtworkStickerLayer; selected: boolean; onPointerDown: (event: CraftPointerEvent) => void; onPointerMove: (event: CraftPointerEvent) => void; onPointerUp: (event: CraftPointerEvent) => void }): React.JSX.Element {
+  const texture = useLoader(TextureLoader, layer.dataUrl)
+  texture.colorSpace = SRGBColorSpace
+  const transform = layerTransform(layer)
+  const borderScale = 1 + layer.borderWidth / Math.max(1, layer.width)
+  return <group position={transform.position} rotation={[0, 0, -layer.rotation * Math.PI / 180]} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp}>
+    <mesh position={[0, 0, -.006]} scale={[transform.scale[0] * borderScale, transform.scale[1] * borderScale, 1]}><planeGeometry args={[1, 1]} /><meshStandardMaterial color={selected ? '#f3a36f' : layer.borderColor} transparent opacity={layer.opacity} roughness={.82} /></mesh>
+    <mesh scale={transform.scale}><planeGeometry args={[1, 1]} /><meshStandardMaterial map={texture} transparent opacity={layer.opacity} roughness={.72} /></mesh>
+  </group>
+}
 
 function appearancePalette(album: Album): readonly [string, string, string] {
   return album.appearance
@@ -124,7 +191,7 @@ function makeArtworkTexture(album: Album): CanvasTexture {
       const overlay = document.createElement('canvas')
       overlay.width = ARTWORK_WIDTH
       overlay.height = ARTWORK_HEIGHT
-      await renderArtwork(overlay, album.appearance.craft, 'jcard')
+      await renderArtwork(overlay, { ...album.appearance.craft, layers: album.appearance.craft.layers.filter((layer) => layer.kind !== 'paper' && layer.kind !== 'sticker') }, 'jcard')
       ctx.drawImage(overlay, 0, 0, canvas.width, canvas.height)
     }
     texture.needsUpdate = true
@@ -339,24 +406,111 @@ function HingedLid({ isOpen, reducedMotion, onState, onToggle, onAngle }: {
   )
 }
 
-function CaseObject({ album, isOpen, tapePlacement, reducedMotion, onHingeState, onTapeMotion, onToggleCase, onHingeAngle }: CassetteSceneProps & {
+function CaseObject({ album, isOpen, tapePlacement, craft, reducedMotion, onHingeState, onTapeMotion, onToggleCase, onHingeAngle }: CassetteSceneProps & {
   reducedMotion: boolean
   onHingeState: (state: HingeState) => void
   onTapeMotion: (state: TapeMotion) => void
   onHingeAngle: (angle: number) => void
 }): React.JSX.Element {
   const artworkTexture = useMemo(() => makeArtworkTexture(album), [album])
+  const hitSurface = useRef<Mesh>(null)
+  const drawing = useRef<ArtworkStrokeLayer | null>(null)
+  const drawingBase = useRef<ArtworkDocument | null>(null)
+  const draggingLayer = useRef<string | null>(null)
+  const dragPlane = useMemo(() => new Plane(new Vector3(0, 0, 1), -CASE_SURFACE_Z), [])
+  const dragPoint = useMemo(() => new Vector3(), [])
+  const { camera, gl, raycaster } = useThree()
   useEffect(() => () => artworkTexture.dispose(), [artworkTexture])
+
+  const movePhysicalLayer = (event: CraftPointerEvent): void => {
+    const layerId = draggingLayer.current
+    if (!craft || !layerId || !event.ray.intersectPlane(dragPlane, dragPoint)) return
+    const layer = craft.document.layers.find((candidate) => candidate.id === layerId)
+    if (!layer || (layer.kind !== 'paper' && layer.kind !== 'sticker')) return
+    const centerX = (dragPoint.x / CASE_WIDTH + .5) * ARTWORK_WIDTH
+    const centerY = (.5 - dragPoint.y / CASE_HEIGHT) * ARTWORK_HEIGHT
+    craft.onDocument({ ...craft.document, layers: craft.document.layers.map((candidate) => candidate.id === layerId && (candidate.kind === 'paper' || candidate.kind === 'sticker') ? {
+      ...candidate,
+      x: Math.max(-candidate.width / 2, Math.min(ARTWORK_WIDTH - candidate.width / 2, centerX - candidate.width / 2)),
+      y: Math.max(-candidate.height / 2, Math.min(ARTWORK_HEIGHT - candidate.height / 2, centerY - candidate.height / 2))
+    } : candidate) })
+  }
+
+  useEffect(() => {
+    if (!craft) return undefined
+    const canvas = gl.domElement
+    const over = (event: globalThis.DragEvent): void => { event.preventDefault(); if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy' }
+    const drop = (event: globalThis.DragEvent): void => {
+      event.preventDefault()
+      const surface = hitSurface.current
+      if (!surface || !event.dataTransfer) return
+      const bounds = canvas.getBoundingClientRect()
+      const pointer = new Vector2((event.clientX - bounds.left) / bounds.width * 2 - 1, -((event.clientY - bounds.top) / bounds.height * 2 - 1))
+      raycaster.setFromCamera(pointer, camera)
+      const hit = raycaster.intersectObject(surface, false)[0]
+      if (!hit?.uv) return
+      const centerX = hit.uv.x * ARTWORK_WIDTH
+      const centerY = (1 - hit.uv.y) * ARTWORK_HEIGHT
+      const pattern = event.dataTransfer.getData('application/x-tape-paper') as ArtworkPaperLayer['pattern']
+      let layer: ArtworkPaperLayer | ArtworkStickerLayer | undefined
+      if (['plain', 'lined', 'grid', 'kraft'].includes(pattern)) {
+        layer = { id: craftLayerId(), kind: 'paper', name: `${pattern} paper`, pattern, color: pattern === 'kraft' ? '#b6925f' : '#f2e9cf', x: centerX - 180, y: centerY - 110, width: 360, height: 220, rotation: -2, opacity: 1, visible: true, surface: 'jcard' }
+      } else {
+        const asset = craft.stickers.find((sticker) => sticker.id === event.dataTransfer?.getData('application/x-tape-sticker'))
+        if (asset) layer = { id: craftLayerId(), kind: 'sticker', name: `Sticker: ${asset.name}`, dataUrl: asset.dataUrl, shape: 'die-cut', borderColor: '#f5f0df', borderWidth: 10, x: centerX - 130, y: centerY - 90, width: 260, height: 180, rotation: -3, opacity: 1, visible: true, surface: 'jcard' }
+      }
+      if (!layer) return
+      craft.onDocument({ ...craft.document, version: 2, layers: [...craft.document.layers, layer] })
+      craft.onSelect(layer.id)
+    }
+    canvas.addEventListener('dragover', over)
+    canvas.addEventListener('drop', drop)
+    return () => { canvas.removeEventListener('dragover', over); canvas.removeEventListener('drop', drop) }
+  }, [camera, craft, gl, raycaster])
   return (
     <>
       <group>
         <mesh castShadow receiveShadow><boxGeometry args={[4.8, 3.05, 0.48]} /><meshPhysicalMaterial color="#c9c7bc" transparent opacity={0.27} roughness={0.2} transmission={0.42} depthWrite={false} /></mesh>
-        <mesh position={[0, 0, 0.27]}><planeGeometry args={[4.42, 2.68]} /><meshStandardMaterial map={artworkTexture} roughness={0.78} /></mesh>
+        <mesh position={[0, 0, 0.27]}><planeGeometry args={[CASE_WIDTH, CASE_HEIGHT]} /><meshStandardMaterial map={artworkTexture} roughness={0.78} /></mesh>
+        {craft ? <mesh ref={hitSurface} position={[0, 0, .405]}
+          onPointerDown={(event) => {
+            event.stopPropagation()
+            if (craft.tool === 'select') { craft.onSelect(null); return }
+            if (!event.uv) return
+            ;(event.target as unknown as { setPointerCapture: (pointerId: number) => void }).setPointerCapture(event.pointerId)
+            const point = [event.uv.x * ARTWORK_WIDTH, (1 - event.uv.y) * ARTWORK_HEIGHT]
+            const stroke: ArtworkStrokeLayer = { id: craftLayerId(), kind: 'stroke', name: craft.tool === 'eraser' ? 'Eraser stroke' : craft.tool === 'marker' ? 'Marker stroke' : 'Fine pen stroke', tool: craft.tool, color: craft.color, size: craft.size, points: point, opacity: craft.tool === 'marker' ? .78 : 1, visible: true, surface: 'jcard' }
+            drawing.current = stroke
+            drawingBase.current = craft.document
+            craft.onDocument({ ...craft.document, version: 2, layers: [...craft.document.layers, stroke] })
+            craft.onSelect(stroke.id)
+          }}
+          onPointerMove={(event) => {
+            const stroke = drawing.current
+            const base = drawingBase.current
+            if (!stroke || !base || !event.uv) return
+            stroke.points = [...stroke.points, event.uv.x * ARTWORK_WIDTH, (1 - event.uv.y) * ARTWORK_HEIGHT]
+            craft.onDocument({ ...base, version: 2, layers: [...base.layers, { ...stroke, points: [...stroke.points] }] })
+          }}
+          onPointerUp={(event) => { (event.target as unknown as { releasePointerCapture: (pointerId: number) => void }).releasePointerCapture(event.pointerId); drawing.current = null; drawingBase.current = null }}
+          onPointerCancel={() => { drawing.current = null; drawingBase.current = null }}
+        ><planeGeometry args={[CASE_WIDTH, CASE_HEIGHT]} /><meshBasicMaterial transparent opacity={0} depthWrite={false} /></mesh> : null}
         {[-1.47, 1.47].map((y) => <mesh key={`tray-horizontal-${y}`} position={[0, y, 0.39]} castShadow><boxGeometry args={[4.86, 0.16, 0.3]} /><meshPhysicalMaterial color="#dddcd5" transparent opacity={0.56} roughness={0.18} transmission={0.32} /></mesh>)}
         {[-2.35, 2.35].map((x) => <mesh key={`tray-vertical-${x}`} position={[x, 0, 0.39]} castShadow><boxGeometry args={[0.16, 2.82, 0.3]} /><meshPhysicalMaterial color="#dddcd5" transparent opacity={0.54} roughness={0.18} transmission={0.34} /></mesh>)}
         <mesh position={[-2.26, 0, 0.48]} castShadow><boxGeometry args={[0.26, 2.96, 0.3]} /><meshPhysicalMaterial color="#bfc0bb" transparent opacity={0.68} roughness={0.24} transmission={0.22} /></mesh>
         {[-0.72, 0.72].map((y) => <mesh key={`tray-latch-${y}`} position={[2.18, y, 0.58]}><boxGeometry args={[0.3, 0.28, 0.14]} /><meshStandardMaterial color="#d8d6cf" transparent opacity={0.72} roughness={0.28} /></mesh>)}
       </group>
+      {album.appearance?.craft?.layers.filter((layer) => (layer.surface ?? 'jcard') === 'jcard' && layer.visible && (layer.kind === 'paper' || layer.kind === 'sticker')).map((layer) => {
+        const handlers = {
+          selected: craft?.selectedLayerId === layer.id,
+          onPointerDown: (event: CraftPointerEvent) => { if (!craft) return; event.stopPropagation(); (event.target as unknown as { setPointerCapture: (pointerId: number) => void }).setPointerCapture(event.pointerId); draggingLayer.current = layer.id; craft.onSelect(layer.id) },
+          onPointerMove: movePhysicalLayer,
+          onPointerUp: (event: CraftPointerEvent) => { (event.target as unknown as { releasePointerCapture: (pointerId: number) => void }).releasePointerCapture(event.pointerId); draggingLayer.current = null }
+        }
+        if (layer.kind === 'paper') return <PhysicalPaper key={layer.id} layer={layer} {...handlers} />
+        if (layer.kind === 'sticker') return <PhysicalSticker key={layer.id} layer={layer} {...handlers} />
+        return null
+      })}
       {tapePlacement !== 'absent' ? <CassetteBody album={album} placement={tapePlacement} reducedMotion={reducedMotion} onMotion={onTapeMotion} /> : null}
       <HingedLid isOpen={isOpen} reducedMotion={reducedMotion} onState={onHingeState} onToggle={onToggleCase} onAngle={onHingeAngle} />
     </>
@@ -372,7 +526,7 @@ export function CassetteScene(props: CassetteSceneProps): React.JSX.Element {
   const [tapeMotion, setTapeMotion] = useState<TapeMotion>(props.tapePlacement === 'absent' ? 'absent' : props.tapePlacement === 'held' ? 'held' : 'seated')
   useEffect(() => { if (props.tapePlacement === 'absent') setTapeMotion('absent') }, [props.tapePlacement])
   return (
-    <div ref={container} className="case-canvas" aria-label={t('case.rotatable', { title: props.album.title })} data-case-view={props.viewPreset ?? 'front'} data-hinge-angle={props.isOpen ? OPEN_ANGLE : CLOSED_ANGLE} data-hinge-axis="left-spine" data-hinge-state={hingeState} data-tape-motion={tapeMotion}>
+    <div ref={container} className="case-canvas" aria-label={t('case.rotatable', { title: props.album.title })} data-case-view={props.viewPreset ?? 'front'} data-craft-active={props.craft ? 'true' : 'false'} data-craft-physical-count={props.album.appearance?.craft?.layers.filter((layer) => layer.kind === 'paper' || layer.kind === 'sticker').length ?? 0} data-craft-stroke-count={props.album.appearance?.craft?.layers.filter((layer) => layer.kind === 'stroke').length ?? 0} data-hinge-angle={props.isOpen ? OPEN_ANGLE : CLOSED_ANGLE} data-hinge-axis="left-spine" data-hinge-state={hingeState} data-tape-motion={tapeMotion}>
       <Canvas camera={{ position: [4.8, 2.7, 7.5], fov: 38 }} dpr={lowGraphics ? 1 : [1, 1.75]} gl={{ antialias: !lowGraphics }}>
         <color attach="background" args={[new Color('#181712')]} />
         <ambientLight intensity={1.55} />
@@ -384,10 +538,10 @@ export function CassetteScene(props: CassetteSceneProps): React.JSX.Element {
           </Physics>
         </Suspense>
         {!lowGraphics ? <ContactShadows position={[0, -3.25, 0]} opacity={0.56} scale={10} blur={2.6} far={6} /> : null}
-        <OrbitControls makeDefault enableDamping dampingFactor={0.07} enablePan={false} minDistance={4.6} maxDistance={24} minPolarAngle={0.05} maxPolarAngle={Math.PI - 0.05} />
+        <OrbitControls makeDefault enabled={!props.craft} enableDamping dampingFactor={0.07} enablePan={false} minDistance={4.6} maxDistance={24} minPolarAngle={0.05} maxPolarAngle={Math.PI - 0.05} />
         <CameraPreset view={props.viewPreset ?? 'front'} isOpen={props.isOpen} reducedMotion={reducedMotion} />
       </Canvas>
-      <span className="drag-hint">{t('case.dragHint')}</span>
+      <span className="drag-hint">{props.craft ? 'DRAW ON THE CASE · DRAG PAPER OR STICKERS HERE' : t('case.dragHint')}</span>
     </div>
   )
 }

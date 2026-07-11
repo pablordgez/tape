@@ -10,7 +10,10 @@ import { CassetteScene } from './CassetteScene'
 import type { CaseViewPreset } from './CassetteScene'
 import { useI18n } from '../i18n'
 import { ArtworkEnrichmentPanel } from './ArtworkEnrichmentPanel'
-import { AlbumCustomizer } from './AlbumCustomizer'
+import { AlbumCustomizer, appearanceFor } from './AlbumCustomizer'
+import { cloneArtwork, DEFAULT_CRAFT_ARTWORK, type ArtworkDocument } from '../domain/mixtape'
+import { CaseCraftControls, type CaseCraftTool } from './CaseCraftControls'
+import { useStickerStore } from '../store/useStickerStore'
 
 interface CaseInspectorProps {
   album: Album
@@ -44,7 +47,15 @@ export function CaseInspector({ album, selectedVolume, onSelectVolume, phase, de
   const [repairError, setRepairError] = useState('')
   const [caseView, setCaseView] = useState<CaseViewPreset>('front')
   const [appearancePreview, setAppearancePreview] = useState<AlbumAppearanceInput | null>(null)
+  const [craftOpen, setCraftOpen] = useState(false)
+  const [craftDraft, setCraftDraft] = useState<ArtworkDocument>(() => cloneArtwork(album.appearance?.craft ?? DEFAULT_CRAFT_ARTWORK))
+  const [craftTool, setCraftTool] = useState<CaseCraftTool>('marker')
+  const [craftColor, setCraftColor] = useState('#a3462d')
+  const [craftSize, setCraftSize] = useState(12)
+  const [selectedCraftLayerId, setSelectedCraftLayerId] = useState<string | null>(null)
+  const stickers = useStickerStore((state) => state.stickers)
   useEffect(() => setAppearancePreview(null), [album.id])
+  useEffect(() => { setCraftOpen(false); setCraftDraft(cloneArtwork(album.appearance?.craft ?? DEFAULT_CRAFT_ARTWORK)) }, [album.id])
   const previewAlbum = useMemo<Album>(() => appearancePreview ? {
     ...album,
     appearance: {
@@ -59,6 +70,15 @@ export function CaseInspector({ album, selectedVolume, onSelectVolume, phase, de
     if (action === 'TAKE_OUT' && allocation) onSelectVolume(allocation.volume)
     onAction(action)
   }
+  const updateCraft = (craft: ArtworkDocument): void => {
+    setCraftDraft(craft)
+    setAppearancePreview((current) => ({ ...(current ?? appearanceFor(album)), presetId: 'custom', craft }))
+  }
+  const cancelCraft = (): void => {
+    setCraftOpen(false)
+    setSelectedCraftLayerId(null)
+    setAppearancePreview(album.appearance ? appearanceFor(album) : null)
+  }
 
   return (
     <main className="inspector-view">
@@ -67,17 +87,24 @@ export function CaseInspector({ album, selectedVolume, onSelectVolume, phase, de
       </button>
 
       <section className="inspector-stage">
-        <CassetteScene album={previewAlbum} isOpen={phase !== 'closed'} tapePlacement={!allocation ? 'absent' : phase === 'held' ? 'held' : phase === 'empty' ? 'absent' : 'case'} viewPreset={caseView} onToggleCase={() => {
+        <CassetteScene album={previewAlbum} isOpen={craftOpen || phase !== 'closed'} tapePlacement={craftOpen || !allocation ? 'absent' : phase === 'held' ? 'held' : phase === 'empty' ? 'absent' : 'case'} viewPreset={caseView} craft={craftOpen ? {
+          document: craftDraft, tool: craftTool, color: craftColor, size: craftSize, selectedLayerId: selectedCraftLayerId, stickers,
+          onDocument: updateCraft, onSelect: setSelectedCraftLayerId
+        } : undefined} onToggleCase={() => {
           if (phase === 'closed') act('OPEN', 'latch')
           if (phase === 'open') act('CLOSE', 'latch')
         }} />
-        <div className="case-view-shortcuts" role="group" aria-label={t('case.viewGroup')}>
+        {!craftOpen ? <div className="case-view-shortcuts" role="group" aria-label={t('case.viewGroup')}>
           {(['front', 'back', 'spine'] as const).map((view) => <button key={view} aria-pressed={caseView === view} onClick={() => setCaseView(view)}>{t(view === 'front' ? 'case.front' : view === 'back' ? 'case.backView' : 'case.spine')}</button>)}
-        </div>
+        </div> : null}
         <div className="object-caption">
           <span>{t(!allocation ? 'case.digital' : phase === 'held' ? 'case.inHand' : phase === 'open' ? 'case.openState' : phase === 'empty' ? 'case.emptyState' : 'case.closedState')}</span>
           <span>{album.catalog}</span>
         </div>
+        {craftOpen ? <CaseCraftControls document={craftDraft} tool={craftTool} color={craftColor} size={craftSize} selectedLayerId={selectedCraftLayerId} onTool={setCraftTool} onColor={setCraftColor} onSize={setCraftSize} onDocument={updateCraft} onCancel={cancelCraft} onSave={() => {
+          const next = { ...(appearancePreview ?? appearanceFor(album)), presetId: 'custom' as const, craft: craftDraft }
+          void onUpdateAppearance(album.id, next).then(() => { setCraftOpen(false); setSelectedCraftLayerId(null) })
+        }} /> : null}
       </section>
 
       <aside className="inspector-copy">
@@ -129,7 +156,14 @@ export function CaseInspector({ album, selectedVolume, onSelectVolume, phase, de
           </section>
         )}
 
-        <AlbumCustomizer album={album} onSave={onUpdateAppearance} onChooseImage={onChooseAppearanceImage} onPreview={setAppearancePreview} />
+        <AlbumCustomizer album={album} onSave={onUpdateAppearance} onChooseImage={onChooseAppearanceImage} onPreview={setAppearancePreview} onOpenCraft={() => {
+          setCaseView('front')
+          setCraftTool('marker')
+          setSelectedCraftLayerId(null)
+          const craft = cloneArtwork(appearancePreview?.craft ?? album.appearance?.craft ?? DEFAULT_CRAFT_ARTWORK)
+          setCraftDraft(craft)
+          setCraftOpen(true)
+        }} craftOverride={appearancePreview?.craft ?? album.appearance?.craft} />
         <ArtworkEnrichmentPanel album={album} onOpenSettings={onOpenSettings} />
         {allocation ? <div className="side-list">
           {allocation.sides.map((side) => (

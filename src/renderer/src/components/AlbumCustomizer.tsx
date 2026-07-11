@@ -3,14 +3,15 @@ import { useEffect, useState } from 'react'
 import type { AlbumAppearanceInput, LibraryAlbum } from '../../../shared/library'
 import { useI18n } from '../i18n'
 import { useTapeStore } from '../store/useTapeStore'
-import { DEFAULT_CRAFT_ARTWORK } from '../domain/mixtape'
-import { ArtworkEditor } from './ArtworkEditor'
+import type { ArtworkDocument } from '../domain/mixtape'
 
 interface AlbumCustomizerProps {
   album: LibraryAlbum
   onSave: (albumId: string, appearance: AlbumAppearanceInput) => Promise<void>
   onChooseImage: (albumId: string) => Promise<void>
   onPreview: (appearance: AlbumAppearanceInput) => void
+  onOpenCraft: () => void
+  craftOverride?: ArtworkDocument
 }
 
 const PRESETS: Record<'archive' | 'smoke' | 'signal', Omit<AlbumAppearanceInput, 'presetId'>> = {
@@ -35,20 +36,23 @@ function editableColor(value: string, fallback: string): string {
   return `#${[channel(0), channel(8), channel(4)].map((component) => Math.round(component * 255).toString(16).padStart(2, '0')).join('')}`
 }
 
-function appearanceFor(album: LibraryAlbum): AlbumAppearanceInput {
+export function appearanceFor(album: LibraryAlbum): AlbumAppearanceInput {
   return album.appearance ?? {
     presetId: 'custom', primaryColor: editableColor(album.palette[0], '#6e3f2a'), secondaryColor: editableColor(album.palette[1], '#242622'), paperColor: editableColor(album.palette[2], '#e5d7b7'),
     imageMode: 'artwork', typography: 'editorial', wear: 0
   }
 }
 
-export function AlbumCustomizer({ album, onSave, onChooseImage, onPreview }: AlbumCustomizerProps): React.JSX.Element {
+export function AlbumCustomizer({ album, onSave, onChooseImage, onPreview, onOpenCraft, craftOverride }: AlbumCustomizerProps): React.JSX.Element {
   const { t } = useI18n()
   const [draft, setDraft] = useState<AlbumAppearanceInput>(() => appearanceFor(album))
   const [saving, setSaving] = useState(false)
   const savedCasePreset = useTapeStore((state) => state.savedCasePreset)
   const saveCasePreset = useTapeStore((state) => state.saveCasePreset)
   useEffect(() => setDraft(appearanceFor(album)), [album])
+  useEffect(() => {
+    if (craftOverride) setDraft((current) => current.craft === craftOverride ? current : ({ ...current, craft: craftOverride }))
+  }, [craftOverride])
   useEffect(() => onPreview(draft), [draft, onPreview])
 
   const update = <K extends keyof AlbumAppearanceInput>(key: K, value: AlbumAppearanceInput[K]): void => {
@@ -86,15 +90,7 @@ export function AlbumCustomizer({ album, onSave, onChooseImage, onPreview }: Alb
           <button onClick={() => void onChooseImage(album.id)}><ImagePlus size={14} /> {t('customizer.choosePhoto')}</button>
           <button className="primary-action" disabled={saving} onClick={() => void save()}>{t(saving ? 'customizer.saving' : 'customizer.apply')}</button>
         </div>
-        <details className="craft-customizer">
-          <summary><PenLine size={14} /><span><strong>MARKER, PAPER & STICKERS</strong><small>Customize the wraparound case and both cassette labels</small></span></summary>
-          <ArtworkEditor
-            tapeId={`album:${album.id}`}
-            title={album.title}
-            document={draft.craft ?? DEFAULT_CRAFT_ARTWORK}
-            onChange={(craft) => setDraft((current) => ({ ...current, presetId: 'custom', craft }))}
-          />
-        </details>
+        <button className="craft-customizer" onClick={onOpenCraft}><PenLine size={14} /><span><strong>MARKER, PAPER & STICKERS</strong><small>Work directly on the face-on 3D case</small></span></button>
         <p>{t('customizer.privacy')}</p>
       </div>
     </details>
