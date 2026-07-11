@@ -471,6 +471,7 @@ p {
   padding: 11px 6px;
   writing-mode: vertical-rl;
   text-orientation: mixed;
+  overflow: hidden;
   background: color-mix(in srgb, var(--spine-b) 85%, black);
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1);
 }
@@ -479,18 +480,26 @@ p {
   background-image: linear-gradient(rgba(8, 8, 7, 0.26), rgba(8, 8, 7, 0.68)), var(--spine-image);
   background-position: center;
   background-size: cover;
+  background-repeat: no-repeat;
 }
 
 .spine-label strong {
   flex: 1;
+  min-height: 0;
+  max-height: 100%;
+  overflow: hidden;
   font-family: var(--editorial);
-  font-size: clamp(14px, 1.3vw, 19px);
+  font-size: var(--spine-title-size, 18px);
   font-weight: 620;
+  line-height: 1.05;
   letter-spacing: 0.01em;
+  overflow-wrap: anywhere;
   text-align: left;
 }
 
 .spine-label > span:not(.spine-catalog) {
+  max-height: 74px;
+  overflow: hidden;
   color: color-mix(in srgb, var(--spine-paper) 76%, transparent);
   font-size: 7px;
   letter-spacing: 0.13em;
@@ -498,6 +507,7 @@ p {
 }
 
 .spine-catalog {
+  flex: 0 0 auto;
   font-size: 7px;
   letter-spacing: 0.08em;
 }
@@ -2540,7 +2550,7 @@ html[data-reduced-motion='true'] *::after {
 .craft-customizer[open] { position: fixed; inset: 62px 28px 24px; z-index: 80; overflow: auto; border-color: #6f4737; background: #12110e; box-shadow: 0 30px 100px #000; }
 .craft-customizer[open] > summary { position: sticky; top: 0; z-index: 4; border-bottom: 1px solid var(--line); background: #191611; }
 .craft-customizer[open] > summary::after { content: 'CLOSE'; margin-left: auto; color: var(--orange); font: 7px var(--mono); letter-spacing: .12em; }
-.spine-craft { position: absolute; inset: 4px; z-index: 1; width: calc(100% - 8px); height: calc(100% - 8px); opacity: .92; object-fit: cover; pointer-events: none; mix-blend-mode: multiply; }
+.spine-craft { position: absolute; inset: 4px; z-index: 1; display: block; width: calc(100% - 8px); height: calc(100% - 8px); overflow: hidden; opacity: .92; object-fit: cover; pointer-events: none; mix-blend-mode: multiply; }
 .album-spine .spine-label,.album-spine .spine-meta,.album-spine .spine-missing { position: relative; z-index: 2; }
 .artwork-preview { display: flex; align-items: center; justify-content: space-between; gap: 24px; min-height: 190px; margin-top: 15px; padding: 18px 30px; border: 1px solid var(--line); background: radial-gradient(circle at 75% 55%, #2b2922, #12110e 56%); }
 .artwork-preview > div:first-child { display: grid; gap: 6px; color: #7d766b; font-size: 7px; letter-spacing: .12em; }

@@ -62,4 +62,17 @@ describe('large collection shelf', () => {
     fireEvent.click(view.getByRole('button', { name: 'Albums' }))
     await waitFor(() => expect(container.querySelector('.album-row')?.getAttribute('data-total-albums')).toBe('1'))
   })
+
+  it('keeps long spine titles inside a fixed artwork viewport with a bounded font size', async () => {
+    const longTitleAlbum = { ...album(0), title: 'An intentionally extremely long album title that must never resize the physical spine artwork panel' }
+    const snapshot: LibrarySnapshot = {
+      roots: [{ id: 'root', name: 'Music', path: 'C:\\Music' }],
+      albums: [longTitleAlbum], issues: [], groupingIssues: [], scanning: false
+    }
+    const { container } = render(<CollectionView snapshot={snapshot} error={null} onSelect={vi.fn()} onAddFolders={vi.fn()} onRescan={vi.fn()} onCancelScan={vi.fn()} onRemoveRoot={vi.fn()} onResolveGrouping={vi.fn()} />)
+    await waitFor(() => expect(container.querySelector('.album-spine')).toBeInTheDocument())
+    const spine = container.querySelector('.album-spine') as HTMLElement
+    expect(spine.style.getPropertyValue('--spine-title-size')).toBe('11px')
+    expect(container.querySelector('.spine-label')).toHaveAttribute('title', `${longTitleAlbum.title} — ${longTitleAlbum.artist}`)
+  })
 })
