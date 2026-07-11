@@ -54,7 +54,7 @@ const AlbumSpine = memo(function AlbumSpine({ album, index, onSelect }: AlbumSpi
   const missingCount = album.tracks.filter((track) => !track.available).length
 
   return (
-    <button className={`album-spine${album.appearance?.imageMode !== 'none' && (album.appearance?.customImageUrl || album.artworkUrl) ? ' has-artwork' : ''}${album.appearance?.typography === 'mono' ? ' spine-mono' : ''}`} style={style} data-even={index % 2 === 1 ? 'true' : 'false'} data-third={index % 3 === 2 ? 'true' : 'false'} aria-posinset={index + 1} onClick={() => onSelect(album.id)}>
+    <button className={`album-spine${album.appearance?.imageMode !== 'none' && (album.appearance?.customImageUrl || album.artworkUrl) ? ' has-artwork' : ''}${album.appearance?.typography === 'mono' ? ' spine-mono' : ''}`} style={style} aria-posinset={index + 1} onClick={() => onSelect(album.id)}>
       <span className="spine-plastic" aria-hidden="true" />
       {album.appearance?.craft?.layers.length ? <CraftSpine document={album.appearance.craft} /> : null}
       <span className="spine-label" title={`${album.title} — ${album.artist}`}>

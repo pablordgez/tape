@@ -75,4 +75,17 @@ describe('large collection shelf', () => {
     expect(spine.style.getPropertyValue('--spine-title-size')).toBe('11px')
     expect(container.querySelector('.spine-label')).toHaveAttribute('title', `${longTitleAlbum.title} — ${longTitleAlbum.artist}`)
   })
+
+  it('does not alternate cassette heights or tilt patterns by collection position', async () => {
+    const snapshot: LibrarySnapshot = {
+      roots: [{ id: 'root', name: 'Music', path: 'C:\\Music' }],
+      albums: [album(0), album(1), album(2), album(3)], issues: [], groupingIssues: [], scanning: false
+    }
+    const { container } = render(<CollectionView snapshot={snapshot} error={null} onSelect={vi.fn()} onAddFolders={vi.fn()} onRescan={vi.fn()} onCancelScan={vi.fn()} onRemoveRoot={vi.fn()} onResolveGrouping={vi.fn()} />)
+    await waitFor(() => expect(container.querySelectorAll('.album-spine')).toHaveLength(4))
+    for (const spine of container.querySelectorAll('.album-spine')) {
+      expect(spine).not.toHaveAttribute('data-even')
+      expect(spine).not.toHaveAttribute('data-third')
+    }
+  })
 })
