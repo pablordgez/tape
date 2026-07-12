@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises'
 import { LibraryManager } from './library'
 import type { AlbumAppearanceInput, LibrarySnapshot } from '../shared/library'
 import { NativeMediaService, NATIVE_PROTOCOL_VERSION, resolveNativeMediaServicePath } from './nativeMediaService'
-import { EnrichmentService } from './enrichment'
+import { EnrichmentService, isAllowedProviderUrl } from './enrichment'
 import type { TapeDspSettings } from '../shared/audio'
 import { Diagnostics } from './diagnostics'
 import type { NativeTransportTrackInput } from '../shared/transport'
@@ -24,8 +24,10 @@ const updateController = new UpdateController()
 process.on('uncaughtExceptionMonitor', (error) => diagnostics.record('error', 'main-process', error.message))
 process.on('unhandledRejection', (reason) => diagnostics.record('error', 'unhandled-promise', reason instanceof Error ? reason.message : String(reason)))
 
+const MAX_PROVIDER_REDIRECTS = 5
+
 async function providerFetch(url: string, init?: RequestInit): Promise<Response> {
-  if (process.env.TAPE_TEST_ENRICHMENT !== '1') return net.fetch(url, init)
+  if (process.env.TAPE_TEST_ENRICHMENT !== '1') return fetchProviderWithValidatedRedirects(url, init)
   if (url.includes('musicbrainz.org/ws/2/release-group/')) return Response.json({
     'release-groups': [{
       id: '11111111-1111-4111-8111-111111111111',
@@ -51,6 +53,54 @@ async function providerFetch(url: string, init?: RequestInit): Promise<Response>
     return new Response(bytes, { headers: { 'content-type': 'image/png' } })
   }
   return new Response('Unexpected deterministic provider URL', { status: 404 })
+}
+
+function fetchProviderWithValidatedRedirects(url: string, init?: RequestInit): Promise<Response> {
+  return new Promise((resolve, reject) => {
+    const request = net.request({
+      url,
+      method: init?.method ?? 'GET',
+      headers: Object.fromEntries(new Headers(init?.headers).entries()),
+      credentials: 'omit',
+      redirect: 'manual'
+    })
+    let redirects = 0
+    let settled = false
+    const settle = (callback: () => void): void => {
+      if (settled) return
+      settled = true
+      callback()
+    }
+
+    request.on('redirect', (_statusCode, _method, redirectUrl) => {
+      try {
+        const destination = new URL(redirectUrl)
+        redirects += 1
+        if (redirects > MAX_PROVIDER_REDIRECTS) throw new Error('Provider returned too many redirects.')
+        if (!isAllowedProviderUrl(destination)) throw new Error(`Provider redirected to a disallowed host: ${destination.hostname}`)
+        // Electron requires this to happen inside the redirect callback.
+        request.followRedirect()
+      } catch (reason) {
+        request.abort()
+        settle(() => reject(reason))
+      }
+    })
+    request.once('error', (error) => settle(() => reject(error)))
+    request.once('response', (response) => {
+      const chunks: Buffer[] = []
+      response.on('data', (chunk: Buffer) => chunks.push(Buffer.from(chunk)))
+      response.once('error', (error) => settle(() => reject(error)))
+      response.once('end', () => {
+        const headers = new Headers()
+        for (const [name, value] of Object.entries(response.headers)) {
+          if (Array.isArray(value)) value.forEach((item) => headers.append(name, item))
+          else if (value !== undefined) headers.set(name, value)
+        }
+        settle(() => resolve(new Response(Buffer.concat(chunks), { status: response.statusCode, headers })))
+      })
+    })
+    request.end()
+  })
 }
 
 if (process.env.TAPE_USER_DATA_DIR) app.setPath('userData', process.env.TAPE_USER_DATA_DIR)

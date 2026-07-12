@@ -70,7 +70,7 @@ interface SearchCacheEntry {
   internals: CandidateInternal[]
 }
 
-function isAllowedProviderUrl(url: URL): boolean {
+export function isAllowedProviderUrl(url: URL): boolean {
   return url.protocol === 'https:' && (
     url.hostname === 'musicbrainz.org'
     || url.hostname === 'coverartarchive.org'
@@ -192,6 +192,7 @@ export class EnrichmentService {
     const payload = await response.json() as MusicBrainzSearchResponse
     const groups = (payload['release-groups'] ?? []).filter((group) => group.id && UUID.test(group.id)).slice(0, 8)
     const internals: CandidateInternal[] = []
+    let hadTransientProviderFailure = false
 
     for (const group of groups) {
       const groupId = group.id!
@@ -199,13 +200,19 @@ export class EnrichmentService {
         headers: { Accept: 'application/json', 'User-Agent': USER_AGENT }
       })
       if (coverResponse.status === 404) continue
-      if (!coverResponse.ok) continue
+      if (!coverResponse.ok) {
+        hadTransientProviderFailure = true
+        continue
+      }
       const coverPayload = await coverResponse.json() as CoverArtResponse
       const image = (coverPayload.images ?? []).find((item) => item.front && item.approved !== false && item.image)
       const previewUrl = image?.thumbnails?.['500'] ?? image?.thumbnails?.large ?? image?.thumbnails?.['250']
       if (!image?.image || !previewUrl || !this.validImageUrl(image.image) || !this.validImageUrl(previewUrl)) continue
       const previewResponse = await this.safeFetch(previewUrl, { headers: { 'User-Agent': USER_AGENT } })
-      if (!previewResponse.ok) continue
+      if (!previewResponse.ok) {
+        hadTransientProviderFailure = true
+        continue
+      }
       const previewBytes = new Uint8Array(await previewResponse.arrayBuffer())
       if (previewBytes.byteLength > MAX_PREVIEW_BYTES) continue
       const previewType = previewResponse.headers.get('content-type') ?? 'image/jpeg'
@@ -235,8 +242,11 @@ export class EnrichmentService {
     }
 
     const result = { query, candidates: internals.map((internal) => internal.candidate), fromCache: false }
-    this.searchCache.set(cacheKey, { expiresAt: this.now() + SEARCH_CACHE_MS, result, internals })
-    while (this.searchCache.size > MAX_SEARCH_CACHE_ENTRIES) this.searchCache.delete(this.searchCache.keys().next().value!)
+    // Do not turn a temporary provider outage into a 24-hour empty result.
+    if (internals.length || !hadTransientProviderFailure) {
+      this.searchCache.set(cacheKey, { expiresAt: this.now() + SEARCH_CACHE_MS, result, internals })
+      while (this.searchCache.size > MAX_SEARCH_CACHE_ENTRIES) this.searchCache.delete(this.searchCache.keys().next().value!)
+    }
     return result
   }
 

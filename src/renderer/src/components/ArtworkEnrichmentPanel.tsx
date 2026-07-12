@@ -14,11 +14,13 @@ export function ArtworkEnrichmentPanel({ album, onOpenSettings }: ArtworkEnrichm
   const [approvingId, setApprovingId] = useState<string | null>(null)
   const [error, setError] = useState('')
   const [fromCache, setFromCache] = useState(false)
+  const [hasSearched, setHasSearched] = useState(false)
 
   useEffect(() => {
     let active = true
     setCandidates([])
     setError('')
+    setHasSearched(false)
     void window.tapeDesktop?.getEnrichmentSettings()
       .then((settings) => { if (active) setEnabled(settings.enabled) })
       .catch((reason: unknown) => { if (active) setError(reason instanceof Error ? reason.message : 'Artwork settings are unavailable.') })
@@ -34,6 +36,7 @@ export function ArtworkEnrichmentPanel({ album, onOpenSettings }: ArtworkEnrichm
       const result = await api.searchArtwork(album.id)
       setCandidates(result.candidates)
       setFromCache(result.fromCache)
+      setHasSearched(true)
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Artwork search failed.')
     } finally {
@@ -80,7 +83,12 @@ export function ArtworkEnrichmentPanel({ album, onOpenSettings }: ArtworkEnrichm
               ))}
             </div>
           ) : null}
-          {!searching && enabled && !candidates.length && !album.artworkProvenance ? <p className="enrichment-empty">Search manually to compare approved Cover Art Archive results. Nothing is applied automatically.</p> : null}
+          {!searching && enabled && !candidates.length && !album.artworkProvenance ? (
+            <p className="enrichment-empty">{hasSearched
+              ? 'No matching approved Cover Art Archive artwork was found for this release.'
+              : 'Search approved Cover Art Archive results. Nothing is applied automatically.'}
+            </p>
+          ) : null}
           {album.artworkProvenance ? <p className="enrichment-approved"><Check size={13} /> Approved Cover Art Archive image · MBID {album.artworkProvenance.releaseGroupId}</p> : null}
         </>
       )}

@@ -80,4 +80,29 @@ describe('artwork enrichment consent boundary', () => {
     expect(reopened.decorate(snapshot).albums[0]?.artworkProvenance).toMatchObject({ imageId: '42' })
     expect(await readFile(reopened.artworkPath(album.id) as string)).toHaveLength(8)
   })
+
+  it('does not cache an empty result when Cover Art Archive has a transient failure', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'tape-enrichment-'))
+    directories.push(directory)
+    let now = 1_700_000_000_000
+    let musicBrainzSearches = 0
+    const fetcher = async (url: string): Promise<Response> => {
+      if (url.includes('/ws/2/release-group/')) {
+        musicBrainzSearches += 1
+        return Response.json({
+          'release-groups': [{ id: '11111111-1111-4111-8111-111111111111', title: 'Test Album', score: 98 }]
+        })
+      }
+      if (url.includes('/release-group/')) return new Response('Temporarily unavailable', { status: 503 })
+      throw new Error(`Unexpected provider URL: ${url}`)
+    }
+    const service = new EnrichmentService(directory, fetcher, () => now)
+    await service.initialize()
+    await service.setEnabled(true)
+
+    await expect(service.search(album)).resolves.toMatchObject({ candidates: [], fromCache: false })
+    now += 2_000
+    await expect(service.search(album)).resolves.toMatchObject({ candidates: [], fromCache: false })
+    expect(musicBrainzSearches).toBe(2)
+  })
 })
