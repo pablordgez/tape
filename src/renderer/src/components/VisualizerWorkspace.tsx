@@ -1,8 +1,10 @@
 import { Activity, AudioWaveform, BarChart3, ExternalLink, Gauge, Orbit, Palette, Sparkles, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ComponentType } from 'react'
+import { createPortal } from 'react-dom'
 import { useAudioEngine } from '../audio/AudioEngine'
 import { averageSignalBand } from '../audio/visualizerMath'
-import { useTapeStore, type VisualizerFps, type VisualizerMode, type VisualizerPalette } from '../store/useTapeStore'
+import { useTapeStore, type AppSkin, type VisualizerFps, type VisualizerMode, type VisualizerPalette } from '../store/useTapeStore'
+import { APP_SKIN_BY_ID } from '../theme'
 
 export type { VisualizerMode } from '../store/useTapeStore'
 
@@ -31,17 +33,26 @@ const VISUALIZER_PALETTES: Record<VisualizerPalette, { label: string; primary: s
   ember: { label: 'Ember', primary: '#ff9b50', secondary: '#ffd078', primaryRgb: [1, 0.33, 0.08], secondaryRgb: [1, 0.62, 0.18], hue: 24 },
   phosphor: { label: 'Phosphor', primary: '#9bf58a', secondary: '#d6ff9a', primaryRgb: [0.28, 0.92, 0.22], secondaryRgb: [0.68, 1, 0.32], hue: 108 },
   ice: { label: 'Ice', primary: '#86dfff', secondary: '#b7a5ff', primaryRgb: [0.18, 0.72, 1], secondaryRgb: [0.47, 0.35, 1], hue: 194 },
-  ultraviolet: { label: 'Ultraviolet', primary: '#d78cff', secondary: '#ff6c9e', primaryRgb: [0.67, 0.2, 1], secondaryRgb: [1, 0.14, 0.42], hue: 282 }
+  ultraviolet: { label: 'Ultraviolet', primary: '#d78cff', secondary: '#ff6c9e', primaryRgb: [0.67, 0.2, 1], secondaryRgb: [1, 0.14, 0.42], hue: 282 },
+  monochrome: { label: 'Monochrome', primary: '#f2f2f2', secondary: '#8c8c8c', primaryRgb: [0.89, 0.89, 0.89], secondaryRgb: [0.26, 0.26, 0.26], hue: 0 },
+  paper: { label: 'Graphite', primary: '#262622', secondary: '#73736c', primaryRgb: [0.02, 0.02, 0.018], secondaryRgb: [0.17, 0.17, 0.15], hue: 54 },
+  orbital: { label: 'Orbital', primary: '#ff5b9f', secondary: '#76e6d4', primaryRgb: [1, 0.1, 0.34], secondaryRgb: [0.18, 0.78, 0.68], hue: 324 },
+  field: { label: 'Field', primary: '#d9d49c', secondary: '#859150', primaryRgb: [0.7, 0.68, 0.34], secondaryRgb: [0.24, 0.34, 0.12], hue: 70 }
 }
 
-function useVisualizerSettings(): { safe: boolean; staticBackground: boolean; palette: (typeof VISUALIZER_PALETTES)[VisualizerPalette]; intensity: number; scopeZoom: number; fps: VisualizerFps } {
+function paletteForSkin(appSkin: AppSkin, savedPalette: VisualizerPalette): VisualizerPalette {
+  return APP_SKIN_BY_ID[appSkin].visualizerPalette ?? savedPalette
+}
+
+function useVisualizerSettings(): { safe: boolean; staticBackground: boolean; palette: (typeof VISUALIZER_PALETTES)[VisualizerPalette]; signal: (typeof APP_SKIN_BY_ID)[AppSkin]['signal']; intensity: number; scopeZoom: number; fps: VisualizerFps } {
   const safe = useTapeStore((state) => state.safeVisualizers)
-  const paletteName = useTapeStore((state) => state.visualizerPalette)
+  const savedPalette = useTapeStore((state) => state.visualizerPalette)
+  const appSkin = useTapeStore((state) => state.appSkin)
   const intensity = useTapeStore((state) => state.visualizerIntensity)
   const scopeZoom = useTapeStore((state) => state.scopeZoom)
   const fps = useTapeStore((state) => state.visualizerFps)
   const staticBackground = useTapeStore((state) => state.visualizerStaticBackground)
-  return { safe, staticBackground, palette: VISUALIZER_PALETTES[paletteName], intensity: safe ? Math.min(intensity, 0.58) : intensity, scopeZoom, fps: safe ? Math.min(fps, 30) as VisualizerFps : fps }
+  return { safe, staticBackground, palette: VISUALIZER_PALETTES[paletteForSkin(appSkin, savedPalette)], signal: APP_SKIN_BY_ID[appSkin].signal, intensity: safe ? Math.min(intensity, 0.58) : intensity, scopeZoom, fps: safe ? Math.min(fps, 30) as VisualizerFps : fps }
 }
 
 function fitCanvas(canvas: HTMLCanvasElement): { context: CanvasRenderingContext2D; width: number; height: number; ratio: number } | null {
@@ -82,7 +93,7 @@ function useAnimation(draw: (canvas: HTMLCanvasElement) => void, dependencies: r
 
 function FullOscilloscope(): React.JSX.Element {
   const { leftAnalyser, rightAnalyser } = useAudioEngine()
-  const { safe, palette, intensity, scopeZoom, fps } = useVisualizerSettings()
+  const { safe, palette, signal, intensity, scopeZoom, fps } = useVisualizerSettings()
   const left = useRef<Float32Array<ArrayBuffer> | null>(null)
   const right = useRef<Float32Array<ArrayBuffer> | null>(null)
   const lastRevision = useRef(-1)
@@ -102,9 +113,9 @@ function FullOscilloscope(): React.JSX.Element {
       rightAnalyser.getFloatTimeDomainData(right.current)
       lastRevision.current = revision
     }
-    context.fillStyle = '#080a08'
+    context.fillStyle = signal.background
     context.fillRect(0, 0, width, height)
-    context.strokeStyle = 'rgba(196, 165, 123, .14)'
+    context.strokeStyle = signal.grid
     context.lineWidth = ratio
     context.beginPath()
     for (let division = 1; division < 10; division += 1) {
@@ -140,17 +151,17 @@ function FullOscilloscope(): React.JSX.Element {
       context.font = `${11 * ratio}px IBM Plex Mono`
       context.fillText(label, 9 * ratio, (center - 0.17) * height)
     }
-    drawChannel(left.current, 0.27, safe ? '#c4a57b' : palette.primary, 'L')
-    drawChannel(right.current, 0.73, safe ? '#ad9877' : palette.secondary, 'R')
-    context.fillStyle = safe ? '#8d7960' : palette.primary
+    drawChannel(left.current, 0.27, palette.primary, 'L')
+    drawChannel(right.current, 0.73, palette.secondary, 'R')
+    context.fillStyle = palette.primary
     context.fillRect(width * .5 - ratio, 0, 2 * ratio, height)
-  }, [leftAnalyser, rightAnalyser, safe, palette, intensity, scopeZoom], fps)
+  }, [leftAnalyser, rightAnalyser, safe, palette, signal, intensity, scopeZoom], fps)
   return <canvas ref={ref} className="visualizer-canvas" data-visualizer-canvas="oscilloscope" />
 }
 
 function Spectrum(): React.JSX.Element {
   const { analyser } = useAudioEngine()
-  const { safe, palette, intensity, fps } = useVisualizerSettings()
+  const { safe, palette, signal, intensity, fps } = useVisualizerSettings()
   const data = useRef<Uint8Array<ArrayBuffer> | null>(null)
   const ref = useAnimation((canvas) => {
     const fit = fitCanvas(canvas)
@@ -158,7 +169,7 @@ function Spectrum(): React.JSX.Element {
     data.current ??= new Uint8Array(analyser.frequencyBinCount)
     analyser.getByteFrequencyData(data.current)
     const { context, width, height, ratio } = fit
-    context.fillStyle = safe ? '#11120f' : 'rgba(7, 9, 7, 0.36)'
+    context.fillStyle = signal.background
     context.fillRect(0, 0, width, height)
     const bars = Math.max(36, Math.min(120, Math.floor(width / (10 * ratio))))
     const gap = 2.2 * ratio
@@ -168,17 +179,18 @@ function Spectrum(): React.JSX.Element {
       const bin = Math.min(data.current.length - 1, Math.round(normalized * (data.current.length - 1)))
       const value = (data.current[bin] ?? 0) / 255
       const barHeight = Math.max(1, value * height * 0.82 * intensity)
-      const hue = safe ? 34 : palette.hue + normalized * 34
-      context.fillStyle = `hsl(${hue}, ${safe ? 34 : 78}%, ${38 + value * 28}%)`
+      const hue = palette.hue + normalized * (palette.hue === 0 ? 0 : 34)
+      const saturation = palette.hue === 0 ? 0 : safe ? 34 : 78
+      context.fillStyle = `hsl(${hue}, ${saturation}%, ${38 + value * 28}%)`
       context.fillRect(bar * (barWidth + gap), height - barHeight, barWidth, barHeight)
     }
-  }, [analyser, safe, palette, intensity], fps)
+  }, [analyser, safe, palette, signal, intensity], fps)
   return <canvas ref={ref} className="visualizer-canvas" data-visualizer-canvas="spectrum" />
 }
 
 function Waterfall(): React.JSX.Element {
   const { analyser } = useAudioEngine()
-  const { safe, palette, intensity, fps } = useVisualizerSettings()
+  const { safe, palette, signal, intensity, fps } = useVisualizerSettings()
   const data = useRef<Uint8Array<ArrayBuffer> | null>(null)
   const ref = useAnimation((canvas) => {
     const fit = fitCanvas(canvas)
@@ -195,17 +207,18 @@ function Waterfall(): React.JSX.Element {
       const bin = Math.min(data.current.length - 1, Math.round(normalized * (data.current.length - 1)))
       const value = (data.current[bin] ?? 0) / 255
       const lightness = safe ? 12 + value * 38 : 5 + value * 64 * intensity
-      gradient.addColorStop(normalized, `hsl(${safe ? 32 : palette.hue - value * 48}, ${safe ? 35 : 84}%, ${lightness}%)`)
+      const saturation = palette.hue === 0 ? 0 : safe ? 35 : 84
+      gradient.addColorStop(normalized, `hsl(${palette.hue === 0 ? 0 : palette.hue - value * 48}, ${saturation}%, ${lightness}%)`)
     }
     context.fillStyle = gradient
     context.fillRect(0, 0, width, rowHeight)
-  }, [analyser, safe, palette, intensity], fps)
+  }, [analyser, safe, palette, signal, intensity], fps)
   return <canvas ref={ref} className="visualizer-canvas" data-visualizer-canvas="waterfall" />
 }
 
 function Vectorscope(): React.JSX.Element {
   const { leftAnalyser, rightAnalyser } = useAudioEngine()
-  const { safe, palette, intensity, fps } = useVisualizerSettings()
+  const { safe, palette, signal, intensity, fps } = useVisualizerSettings()
   const left = useRef<Float32Array<ArrayBuffer> | null>(null)
   const right = useRef<Float32Array<ArrayBuffer> | null>(null)
   const ref = useAnimation((canvas) => {
@@ -216,9 +229,9 @@ function Vectorscope(): React.JSX.Element {
     leftAnalyser.getFloatTimeDomainData(left.current)
     rightAnalyser.getFloatTimeDomainData(right.current)
     const { context, width, height, ratio } = fit
-    context.fillStyle = safe ? 'rgba(10, 11, 9, 0.34)' : 'rgba(5, 8, 7, 0.16)'
+    context.fillStyle = signal.background
     context.fillRect(0, 0, width, height)
-    context.strokeStyle = 'rgba(178, 160, 121, 0.18)'
+    context.strokeStyle = signal.grid
     context.lineWidth = ratio
     context.beginPath()
     context.moveTo(width / 2, 0)
@@ -226,7 +239,7 @@ function Vectorscope(): React.JSX.Element {
     context.moveTo(0, height / 2)
     context.lineTo(width, height / 2)
     context.stroke()
-    context.strokeStyle = safe ? '#c8ab7c' : palette.secondary
+    context.strokeStyle = palette.secondary
     context.shadowColor = safe ? 'transparent' : palette.secondary
     context.shadowBlur = safe ? 0 : 11 * intensity * ratio
     context.lineWidth = 1.1 * ratio
@@ -241,7 +254,7 @@ function Vectorscope(): React.JSX.Element {
       else context.lineTo(x, y)
     }
     context.stroke()
-  }, [leftAnalyser, rightAnalyser, safe, palette, intensity], fps)
+  }, [leftAnalyser, rightAnalyser, safe, palette, signal, intensity], fps)
   return <canvas ref={ref} className="visualizer-canvas" data-visualizer-canvas="vectorscope" />
 }
 
@@ -262,6 +275,7 @@ uniform float u_safe;
 uniform float u_intensity;
 uniform vec3 u_primary;
 uniform vec3 u_secondary;
+uniform vec3 u_ink;
 out vec4 outColor;
 
 void main() {
@@ -274,7 +288,7 @@ void main() {
   float ribbons = sin((uv.x + uv.y) * 6.2 + u_time * 0.24);
   float field = smoothstep(0.16, 0.91, 0.5 + 0.27 * pulse + 0.18 * fan + 0.12 * ribbons);
   float beatRing = exp(-abs(radius - (0.28 + u_beat * 0.28)) * 13.0) * u_beat;
-  vec3 ink = vec3(0.025, 0.018, 0.012);
+  vec3 ink = u_ink;
   vec3 ember = u_safe > 0.5 ? vec3(0.55, 0.40, 0.24) : u_primary;
   vec3 teal = u_safe > 0.5 ? vec3(0.20, 0.29, 0.26) : u_secondary;
   vec3 color = mix(ink, mix(ember, teal, 0.42 + u_air * 0.22 + 0.18 * sin(angle * 2.0 + u_time * 0.18)), field);
@@ -295,7 +309,7 @@ function compileShader(gl: WebGL2RenderingContext, type: number, source: string)
 function ClassicShader({ onUnavailable }: { onUnavailable: () => void }): React.JSX.Element {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const { analyser } = useAudioEngine()
-  const { safe, staticBackground, palette, intensity, fps } = useVisualizerSettings()
+  const { safe, staticBackground, palette, signal, intensity, fps } = useVisualizerSettings()
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -333,7 +347,8 @@ function ClassicShader({ onUnavailable }: { onUnavailable: () => void }): React.
       safe: gl.getUniformLocation(program, 'u_safe'),
       intensity: gl.getUniformLocation(program, 'u_intensity'),
       primary: gl.getUniformLocation(program, 'u_primary'),
-      secondary: gl.getUniformLocation(program, 'u_secondary')
+      secondary: gl.getUniformLocation(program, 'u_secondary'),
+      ink: gl.getUniformLocation(program, 'u_ink')
     }
     let frame = 0
     const envelope = { energy: 0, bass: 0, air: 0, fastBass: 0, slowBass: 0, beat: 0 }
@@ -378,6 +393,7 @@ function ClassicShader({ onUnavailable }: { onUnavailable: () => void }): React.
       gl.uniform1f(uniforms.intensity, intensity)
       gl.uniform3f(uniforms.primary, ...palette.primaryRgb)
       gl.uniform3f(uniforms.secondary, ...palette.secondaryRgb)
+      gl.uniform3f(uniforms.ink, ...signal.backgroundRgb)
       gl.drawArrays(gl.TRIANGLES, 0, 3)
     }
     frame = window.requestAnimationFrame(draw)
@@ -388,14 +404,14 @@ function ClassicShader({ onUnavailable }: { onUnavailable: () => void }): React.
       gl.deleteShader(fragment)
       gl.deleteProgram(program)
     }
-  }, [analyser, safe, staticBackground, palette, intensity, fps, onUnavailable])
+  }, [analyser, safe, staticBackground, palette, signal, intensity, fps, onUnavailable])
 
   return <canvas ref={canvasRef} className="visualizer-canvas" data-visualizer-canvas="classic" data-visualizer-renderer="webgl2" />
 }
 
 function ClassicCanvas(): React.JSX.Element {
   const { analyser } = useAudioEngine()
-  const { safe, palette, intensity, fps } = useVisualizerSettings()
+  const { safe, palette, signal, intensity, fps } = useVisualizerSettings()
   const data = useRef<Uint8Array<ArrayBuffer> | null>(null)
   const timeData = useRef<Float32Array<ArrayBuffer> | null>(null)
   const smoothed = useRef<Float32Array<ArrayBuffer> | null>(null)
@@ -419,7 +435,7 @@ function ClassicCanvas(): React.JSX.Element {
     envelope.current.slowBass += (bassTarget - envelope.current.slowBass) * .018
     envelope.current.beat = Math.max(envelope.current.beat * .88, Math.max(0, envelope.current.fastBass - envelope.current.slowBass) * 2.4)
     const { context, width, height, ratio } = fit
-    context.fillStyle = safe ? 'rgba(8, 10, 8, .3)' : 'rgba(6, 7, 8, .14)'
+    context.fillStyle = signal.background
     context.fillRect(0, 0, width, height)
     const centerX = width / 2
     const centerY = height / 2
@@ -442,7 +458,7 @@ function ClassicCanvas(): React.JSX.Element {
     }
     context.globalAlpha = 1
     context.globalCompositeOperation = 'source-over'
-  }, [analyser, safe, palette, intensity], fps)
+  }, [analyser, safe, palette, signal, intensity], fps)
   return <canvas ref={ref} className="visualizer-canvas" data-visualizer-canvas="classic" data-visualizer-renderer="canvas2d" />
 }
 
@@ -464,7 +480,10 @@ export function VisualizerWorkspace({ mode, onModeChange, onClose }: VisualizerW
   const detached = new URLSearchParams(window.location.search).get('surface') === 'visualizer'
   const { currentTrack, playing } = useAudioEngine()
   const active = VISUALIZER_MODES.find((candidate) => candidate.mode === mode) ?? VISUALIZER_MODES[0]
-  const palette = useTapeStore((state) => state.visualizerPalette)
+  const savedPalette = useTapeStore((state) => state.visualizerPalette)
+  const appSkin = useTapeStore((state) => state.appSkin)
+  const skinPalette = APP_SKIN_BY_ID[appSkin].visualizerPalette
+  const palette = paletteForSkin(appSkin, savedPalette)
   const intensity = useTapeStore((state) => state.visualizerIntensity)
   const scopeZoom = useTapeStore((state) => state.scopeZoom)
   const fps = useTapeStore((state) => state.visualizerFps)
@@ -491,7 +510,7 @@ export function VisualizerWorkspace({ mode, onModeChange, onClose }: VisualizerW
     return () => window.removeEventListener('keydown', handleKey)
   }, [mode, onClose, onModeChange])
 
-  return (
+  const workspace = (
     <section className="visualizer-workspace" role="dialog" aria-modal="true" aria-label="Audio visualizers">
       <header>
         <div>
@@ -510,8 +529,8 @@ export function VisualizerWorkspace({ mode, onModeChange, onClose }: VisualizerW
       <div className="visualizer-controls" aria-label="Visualizer presentation controls">
         <label>
           <Palette size={14} />
-          <span>Color</span>
-          <select aria-label="Visualizer color palette" value={palette} onChange={(event) => setPalette(event.target.value as VisualizerPalette)}>
+          <span>{skinPalette ? 'Skin color' : 'Color'}</span>
+          <select aria-label="Visualizer color palette" value={palette} disabled={Boolean(skinPalette)} onChange={(event) => setPalette(event.target.value as VisualizerPalette)}>
             {(Object.entries(VISUALIZER_PALETTES) as [VisualizerPalette, (typeof VISUALIZER_PALETTES)[VisualizerPalette]][]).map(([value, definition]) => <option key={value} value={value}>{definition.label}</option>)}
           </select>
         </label>
@@ -543,4 +562,8 @@ export function VisualizerWorkspace({ mode, onModeChange, onClose }: VisualizerW
       </nav>
     </section>
   )
+
+  // The in-app workspace lives beside the application root. This keeps the modal
+  // independent from themed stacking contexts, clipping, and transformed players.
+  return detached ? workspace : createPortal(workspace, document.body)
 }

@@ -2,9 +2,10 @@ import { FileDown, Keyboard, RefreshCw, RotateCcw, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { LibraryRoot } from '../../../shared/library'
 import type { UpdateStatus } from '../../../shared/update'
-import { shortcutLabel, useTapeStore, type DeckCosmetics, type ShortcutAction } from '../store/useTapeStore'
+import { shortcutLabel, useTapeStore, type DeckCosmetics, type DeckModel, type ShortcutAction } from '../store/useTapeStore'
 import { useAudioEngine } from '../audio/AudioEngine'
 import { useI18n } from '../i18n'
+import { APP_SKIN_DEFINITIONS } from '../theme'
 
 interface SettingsViewProps {
   roots: LibraryRoot[]
@@ -25,6 +26,13 @@ const DECK_COSMETIC_PRESETS: readonly { id: string; label: string; cosmetics: De
   { id: 'field', label: 'Field worn', cosmetics: { skin: 'field-orange', trim: 'brass', illumination: 'amber', decal: 'service', wear: 0.34 } }
 ]
 
+const DECK_MODELS: readonly { id: DeckModel; name: string; detail: string }[] = [
+  { id: 'hifi', name: 'TA-22 Reference', detail: 'Full-size hi-fi deck · auto-reverse from Side A' },
+  { id: 'portable', name: 'WP-7 Field Player', detail: 'Compact portable · manual side flip' },
+  { id: 'terminal', name: 'CT-1 Console Terminal', detail: 'Low-profile studio terminal · auto-reverse' },
+  { id: 'cyberdeck', name: 'CY-9 Field Rig', detail: 'Rugged data cassette rig · manual side flip' }
+]
+
 export function SettingsView({ roots, onRescan, onRemoveRoot }: SettingsViewProps): React.JSX.Element {
   const { t } = useI18n()
   const audio = useAudioEngine()
@@ -38,6 +46,7 @@ export function SettingsView({ roots, onRescan, onRemoveRoot }: SettingsViewProp
   const locale = useTapeStore((state) => state.locale)
   const setLocale = useTapeStore((state) => state.setLocale)
   const visualizerStaticBackground = useTapeStore((state) => state.visualizerStaticBackground)
+  const appSkin = useTapeStore((state) => state.appSkin)
   const setReducedMotion = useTapeStore((state) => state.setReducedMotion)
   const setHighContrast = useTapeStore((state) => state.setHighContrast)
   const setLargeUi = useTapeStore((state) => state.setLargeUi)
@@ -46,10 +55,9 @@ export function SettingsView({ roots, onRescan, onRemoveRoot }: SettingsViewProp
   const setFoleyVolume = useTapeStore((state) => state.setFoleyVolume)
   const setSafeVisualizers = useTapeStore((state) => state.setSafeVisualizers)
   const setVisualizerStaticBackground = useTapeStore((state) => state.setVisualizerStaticBackground)
+  const setAppSkin = useTapeStore((state) => state.setAppSkin)
   const deckModel = useTapeStore((state) => state.deckModel)
   const setDeckModel = useTapeStore((state) => state.setDeckModel)
-  const deckSkin = useTapeStore((state) => state.deckSkin)
-  const setDeckSkin = useTapeStore((state) => state.setDeckSkin)
   const deckTrim = useTapeStore((state) => state.deckTrim)
   const setDeckTrim = useTapeStore((state) => state.setDeckTrim)
   const deckIllumination = useTapeStore((state) => state.deckIllumination)
@@ -134,6 +142,15 @@ export function SettingsView({ roots, onRescan, onRemoveRoot }: SettingsViewProp
         <button className="replay-onboarding" onClick={() => useTapeStore.getState().startOnboarding()}><span><strong>{t('settings.replay')}</strong><small>{t('settings.replayDetail')}</small></span><span>{t('settings.start')}</span></button>
       </section>
 
+      <section className="settings-panel app-skin-settings">
+        <div className="settings-section-heading"><div><h2>Application skin</h2><p className="network-privacy-note">Changes the whole workspace: navigation, collection, cases, studio, settings, overlays, and player surroundings.</p></div></div>
+        <div className="app-skin-picker" role="radiogroup" aria-label="Application skin">
+          {APP_SKIN_DEFINITIONS.map((skin) => <button key={skin.id} data-app-skin={skin.id} role="radio" aria-checked={appSkin === skin.id} className={appSkin === skin.id ? 'active' : ''} onClick={() => setAppSkin(skin.id)}>
+            <i aria-hidden="true"><b /></i><span><strong>{skin.name}</strong><small>{skin.detail}</small></span>
+          </button>)}
+        </div>
+      </section>
+
       <section className="settings-panel playback-hardware-settings">
         <h2>{t('settings.playback')}</h2>
         <div className="output-device-setting">
@@ -144,19 +161,14 @@ export function SettingsView({ roots, onRescan, onRemoveRoot }: SettingsViewProp
           <button aria-label={t('settings.refreshOutputs')} title={t('settings.refreshOutputs')} onClick={() => void audio.refreshOutputDevices()}><RefreshCw size={14} /></button>
         </div>
         {audio.outputDeviceError ? <p className="settings-error" role="status">{audio.outputDeviceError}</p> : null}
+        <div className="hardware-section-heading"><strong>Player model</strong><small>Independent from the application skin</small></div>
         <div className="deck-model-picker" role="radiogroup" aria-label={t('settings.playerModel')}>
-          <button data-deck-model="hifi" role="radio" aria-checked={deckModel === 'hifi'} className={deckModel === 'hifi' ? 'active' : ''} onClick={() => setDeckModel('hifi')}>
-            <span className="deck-model-drawing hifi" aria-hidden="true"><i /><i /></span>
-            <span><strong>TA-22 Reference</strong><small>Full-size hi-fi deck · auto-reverse from Side A</small></span>
-          </button>
-          <button data-deck-model="portable" role="radio" aria-checked={deckModel === 'portable'} className={deckModel === 'portable' ? 'active' : ''} onClick={() => setDeckModel('portable')}>
-            <span className="deck-model-drawing portable" aria-hidden="true"><i /><i /></span>
-            <span><strong>WP-7 Field Player</strong><small>Compact portable · manual side flip</small></span>
-          </button>
+          {DECK_MODELS.map((model) => <button key={model.id} data-deck-model={model.id} role="radio" aria-checked={deckModel === model.id} className={deckModel === model.id ? 'active' : ''} onClick={() => setDeckModel(model.id)}>
+            <span className={`deck-model-drawing ${model.id}`} aria-hidden="true"><i /><i /></span>
+            <span><strong>{model.name}</strong><small>{model.detail}</small></span>
+          </button>)}
         </div>
-        <div className="deck-skin-picker" role="radiogroup" aria-label={t('settings.deckFinish')}>
-          {(['brushed-silver', 'midnight', 'field-orange'] as const).map((skin) => <button key={skin} role="radio" aria-checked={deckSkin === skin} className={deckSkin === skin ? `active ${skin}` : skin} onClick={() => setDeckSkin(skin)}><i /><span>{skin.replace('-', ' ')}</span></button>)}
-        </div>
+        <div className="hardware-section-heading"><strong>Hardware finish</strong><small>Material, illumination, markings, and wear</small></div>
         <div className="deck-cosmetic-presets" aria-label="Deck cosmetic presets">
           {DECK_COSMETIC_PRESETS.map((preset) => <button key={preset.id} data-deck-preset={preset.id} onClick={() => applyDeckCosmetics(preset.cosmetics)}>{preset.label}</button>)}
           <button onClick={saveDeckPreset}>Save current preset</button>

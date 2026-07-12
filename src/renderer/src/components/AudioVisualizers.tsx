@@ -42,7 +42,12 @@ export function Oscilloscope(): React.JSX.Element {
         lastRevision = revision
       }
       context.clearRect(0, 0, width, height)
-      context.strokeStyle = 'rgba(185, 145, 104, .12)'
+      const styles = getComputedStyle(canvas)
+      const gridColor = styles.getPropertyValue('--scope-grid').trim() || 'rgba(185, 145, 104, .12)'
+      const leftColor = styles.getPropertyValue('--scope-left').trim() || (safeVisualizers ? '#b99168' : '#dd8b4d')
+      const rightColor = styles.getPropertyValue('--scope-right').trim() || (safeVisualizers ? '#a58a70' : '#ffd078')
+      const centerColor = styles.getPropertyValue('--scope-center').trim() || leftColor
+      context.strokeStyle = gridColor
       context.lineWidth = ratio
       context.beginPath()
       for (let division = 1; division < 10; division += 1) {
@@ -51,7 +56,6 @@ export function Oscilloscope(): React.JSX.Element {
         context.lineTo(x, height)
       }
       context.stroke()
-      context.strokeStyle = safeVisualizers ? '#b99168' : '#dd8b4d'
       const drawChannel = (samples: Float32Array, center: number, color: string): void => {
         context.strokeStyle = color
         context.beginPath()
@@ -73,9 +77,9 @@ export function Oscilloscope(): React.JSX.Element {
         context.lineWidth = ratio * 1.3
         context.stroke()
       }
-      drawChannel(left, 0.27, safeVisualizers ? '#b99168' : '#dd8b4d')
-      drawChannel(right, 0.73, safeVisualizers ? '#a58a70' : '#ffd078')
-      context.fillStyle = safeVisualizers ? '#8d7960' : '#dd8b4d'
+      drawChannel(left, 0.27, leftColor)
+      drawChannel(right, 0.73, rightColor)
+      context.fillStyle = centerColor
       context.fillRect(width * .5 - ratio, 0, ratio * 2, height)
       frame = window.requestAnimationFrame(draw)
     }
@@ -88,6 +92,46 @@ export function Oscilloscope(): React.JSX.Element {
 
 interface VuMetersProps {
   playing: boolean
+}
+
+interface LevelMetersProps {
+  playing: boolean
+  label: string
+}
+
+export function LevelMeters({ playing, label }: LevelMetersProps): React.JSX.Element {
+  const leftMeter = useRef<HTMLDivElement>(null)
+  const rightMeter = useRef<HTMLDivElement>(null)
+  const { leftAnalyser, rightAnalyser } = useAudioEngine()
+
+  useEffect(() => {
+    if (!leftAnalyser || !rightAnalyser) return undefined
+    const leftData = new Float32Array(leftAnalyser.fftSize)
+    const rightData = new Float32Array(rightAnalyser.fftSize)
+    let frame = 0
+    let smoothLeft = 0
+    let smoothRight = 0
+    const rms = (values: Float32Array): number => Math.sqrt(values.reduce((sum, value) => sum + value * value, 0) / values.length)
+    const draw = (): void => {
+      leftAnalyser.getFloatTimeDomainData(leftData)
+      rightAnalyser.getFloatTimeDomainData(rightData)
+      smoothLeft = smoothLeft * .76 + Math.min(1, rms(leftData) * 4.6) * .24
+      smoothRight = smoothRight * .76 + Math.min(1, rms(rightData) * 4.6) * .24
+      leftMeter.current?.style.setProperty('--level', `${Math.round(smoothLeft * 100)}%`)
+      rightMeter.current?.style.setProperty('--level', `${Math.round(smoothRight * 100)}%`)
+      frame = window.requestAnimationFrame(draw)
+    }
+    draw()
+    return () => window.cancelAnimationFrame(frame)
+  }, [leftAnalyser, rightAnalyser])
+
+  const segments = (): React.JSX.Element[] => Array.from({ length: 14 }, (_, index) => <i key={index} />)
+  return (
+    <div className="level-pair" aria-label={playing ? `Live stereo ${label}` : `${label} idle`}>
+      <div className="level-channel"><span>L</span><div ref={leftMeter} className="level-ladder">{segments()}</div></div>
+      <div className="level-channel"><span>R</span><div ref={rightMeter} className="level-ladder">{segments()}</div></div>
+    </div>
+  )
 }
 
 export function VuMeters({ playing }: VuMetersProps): React.JSX.Element {

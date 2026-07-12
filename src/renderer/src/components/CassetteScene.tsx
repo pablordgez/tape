@@ -5,6 +5,7 @@ import { Suspense, useEffect, useMemo, useRef, useState, type ReactNode, type Re
 import { CanvasTexture, Color, DoubleSide, Euler, Mesh, Quaternion, SRGBColorSpace, TextureLoader, Vector2, Vector3 } from 'three'
 import type { Album } from '../data/albums'
 import { useTapeStore } from '../store/useTapeStore'
+import { APP_SKIN_BY_ID } from '../theme'
 import { useI18n } from '../i18n'
 import { ARTWORK_HEIGHT, ARTWORK_WIDTH, renderArtwork } from '../artwork/renderArtwork'
 import type { ArtworkDocument, ArtworkPaperLayer, ArtworkStickerLayer, ArtworkStrokeLayer, ArtworkSurface } from '../domain/mixtape'
@@ -637,16 +638,18 @@ export function CassetteScene(props: CassetteSceneProps): React.JSX.Element {
   const container = useRef<HTMLDivElement>(null)
   const reducedMotion = useTapeStore((state) => state.reducedMotion)
   const lowGraphics = useTapeStore((state) => state.lowGraphics)
+  const appSkin = useTapeStore((state) => state.appSkin)
+  const sceneSkin = APP_SKIN_BY_ID[appSkin]
   const [hingeState, setHingeState] = useState<HingeState>(props.isOpen ? 'open' : 'latched')
   const [tapeMotion, setTapeMotion] = useState<TapeMotion>(props.tapePlacement === 'absent' ? 'absent' : props.tapePlacement === 'held' ? 'held' : 'seated')
   useEffect(() => { if (props.tapePlacement === 'absent') setTapeMotion('absent') }, [props.tapePlacement])
   return (
     <div ref={container} className="case-canvas" aria-label={t('case.rotatable', { title: props.album.title })} data-case-view={props.viewPreset ?? 'front'} data-craft-active={props.craft ? 'true' : 'false'} data-craft-tool={props.craft?.tool ?? 'none'} data-craft-physical-count={props.album.appearance?.craft?.layers.filter((layer) => layer.kind === 'paper' || layer.kind === 'sticker').length ?? 0} data-craft-stroke-count={props.album.appearance?.craft?.layers.filter((layer) => layer.kind === 'stroke').length ?? 0} data-craft-case-stroke-count={props.album.appearance?.craft?.layers.filter((layer) => layer.kind === 'stroke' && layer.surface === 'case-front').length ?? 0} data-hinge-angle={props.isOpen ? OPEN_ANGLE : CLOSED_ANGLE} data-hinge-axis="left-spine" data-hinge-state={hingeState} data-tape-motion={tapeMotion}>
       <Canvas camera={{ position: [4.8, 2.7, 7.5], fov: 38 }} dpr={lowGraphics ? 1 : [1, 1.75]} gl={{ antialias: !lowGraphics }}>
-        <color attach="background" args={[new Color('#181712')]} />
+        <color attach="background" args={[new Color(sceneSkin.signal.background)]} />
         <ambientLight intensity={1.55} />
         <directionalLight position={[4, 6, 7]} intensity={3.4} castShadow />
-        <directionalLight position={[-5, -2, 3]} intensity={1.2} color="#d87b45" />
+        <directionalLight position={[-5, -2, 3]} intensity={1.2} color={sceneSkin.signal.accent} />
         <Suspense fallback={null}>
           <Physics gravity={[0, 0, 0]} timeStep={lowGraphics ? 1 / 30 : 1 / 60} interpolate={!lowGraphics}>
             <CaseObject {...props} reducedMotion={reducedMotion} onHingeState={setHingeState} onTapeMotion={setTapeMotion} onHingeAngle={(angle) => { if (container.current) container.current.dataset.hingeAngle = angle.toFixed(3) }} />

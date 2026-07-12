@@ -115,6 +115,15 @@ describe('physical tape state', () => {
     expect(useTapeStore.getState()).toMatchObject({ deckModel: 'portable', deckAlbumId: 'album-1' })
     useTapeStore.getState().setDeckSkin('midnight')
     expect(useTapeStore.getState()).toMatchObject({ deckSkin: 'midnight', deckAlbumId: 'album-1' })
+    useTapeStore.getState().setDeckModel('terminal')
+    useTapeStore.getState().setDeckSkin('cyberdeck')
+    expect(useTapeStore.getState()).toMatchObject({ deckModel: 'terminal', deckSkin: 'cyberdeck', deckAlbumId: 'album-1' })
+  })
+
+  it('persists a workspace skin independently from deck hardware choices', () => {
+    useTapeStore.setState({ deckSkin: 'midnight', appSkin: 'studio' })
+    useTapeStore.getState().setAppSkin('retrofuturist')
+    expect(useTapeStore.getState()).toMatchObject({ appSkin: 'retrofuturist', deckSkin: 'midnight' })
   })
 
   it('saves and restores bounded deck cosmetics without changing transport state', () => {

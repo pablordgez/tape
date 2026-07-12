@@ -9,7 +9,7 @@ import type { TapeSideLabel } from '../domain/cassette'
 import { shortcutLabel, useTapeStore } from '../store/useTapeStore'
 import type { DeckModel } from '../store/useTapeStore'
 import { useI18n } from '../i18n'
-import { Oscilloscope, VuMeters } from './AudioVisualizers'
+import { LevelMeters, Oscilloscope, VuMeters } from './AudioVisualizers'
 import { VisualizerWorkspace } from './VisualizerWorkspace'
 import { CassetteFace } from './CassetteFace'
 
@@ -47,6 +47,13 @@ interface TransportKeyProps {
   onPress?: () => void
 }
 
+const DECK_INFO: Record<DeckModel, { eyebrow: string; name: string; mark: string; modelLine: string; well: string; power: string; footer: [string, string, string]; portable: boolean }> = {
+  hifi: { eyebrow: 'Deck A / Studio transport', name: 'TA-22 Reference', mark: 'precision sound system', modelLine: 'TA-22 / STEREO CASSETTE DECK', well: 'FULL LOGIC CONTROL', power: 'QUARTZ LOCKED', footer: ['TYPE II CALIBRATION / AUTO REVERSE', '20Hz—22kHz', '3 HEAD / DIRECT DRIVE'], portable: false },
+  portable: { eyebrow: 'Portable A / Personal stereo', name: 'WP-7 Field Player', mark: 'personal stereo', modelLine: 'WP-7 / AUTO STOP', well: 'ANTI-ROLL MECHANISM', power: 'BATTERY / 2×AA', footer: ['MANUAL REVERSE / AUTO STOP', '40Hz—16kHz', 'BELT DRIVE / PORTABLE'], portable: true },
+  terminal: { eyebrow: 'Console 01 / Signal terminal', name: 'CT-1 Console Terminal', mark: 'signal terminal system', modelLine: 'CT-1 / CASSETTE CONSOLE', well: 'SOFT TOUCH LOGIC', power: 'LINE POWER / SYNC', footer: ['SYSTEM BUS / AUTO REVERSE', '20Hz—20kHz', 'DIRECT DRIVE / CONSOLE'], portable: false },
+  cyberdeck: { eyebrow: 'Field node / Data cassette rig', name: 'CY-9 Field Rig', mark: 'mobile signal rig', modelLine: 'CY-9 / DATA CASSETTE NODE', well: 'SHOCK ISOLATED BAY', power: 'CELL PACK / 12V', footer: ['MANUAL REVERSE / FIELD MODE', '45Hz—18kHz', 'BELT DRIVE / RUGGED'], portable: true }
+}
+
 function TransportKey({ label, title, active, disabled, record, children, onPress }: TransportKeyProps): React.JSX.Element {
   const [pressed, setPressed] = useState(false)
   return (
@@ -73,6 +80,7 @@ function TransportKey({ label, title, active, disabled, record, children, onPres
 
 export function DeckView({ album, volume = 1, side, transport, model, doorOpen, onDoorClose, onEvent, recordingTape }: DeckViewProps): React.JSX.Element {
   const { t } = useI18n()
+  const deckInfo = DECK_INFO[model]
   const allocation = useMemo(() => allocateAlbum(album.tracks)[volume - 1], [album.tracks, volume])
   const tapeSide = allocation?.sides[side === 'A' ? 0 : 1]
   const reverseSideHasTracks = Boolean(allocation?.sides[1].tracks.length)
@@ -157,7 +165,7 @@ export function DeckView({ album, volume = 1, side, transport, model, doorOpen, 
   useEffect(() => {
     if (audio.sequenceEnded !== lastEndedSequence.current) {
       lastEndedSequence.current = audio.sequenceEnded
-      const shouldReverse = transport === 'playing' && model === 'hifi' && directionMode !== 'one-way' && reverseSideHasTracks && (side === 'A' || directionMode === 'repeat')
+      const shouldReverse = transport === 'playing' && !deckInfo.portable && directionMode !== 'one-way' && reverseSideHasTracks && (side === 'A' || directionMode === 'repeat')
       if (shouldReverse) {
         setSideAnnouncement({ sequence: audio.sequenceEnded, text: t('status.sideEndedReverse', { side, nextSide: side === 'A' ? 'B' : 'A' }) })
         autoPlayAfterFlip.current = true
@@ -167,7 +175,7 @@ export function DeckView({ album, volume = 1, side, transport, model, doorOpen, 
         onEvent('STOP')
       }
     }
-  }, [audio.sequenceEnded, directionMode, model, onEvent, reverseSideHasTracks, side, t, transport])
+  }, [audio.sequenceEnded, deckInfo.portable, directionMode, onEvent, reverseSideHasTracks, side, t, transport])
 
   useEffect(() => {
     if (!recordingActive || !recordingTape || !audio.currentTrack || !audio.playing) {
@@ -297,8 +305,9 @@ export function DeckView({ album, volume = 1, side, transport, model, doorOpen, 
     if (direction < 0) audio.previousTrack()
     else audio.nextTrack()
   }
-  const effectiveDirectionMode = model === 'portable' ? 'one-way' : directionMode
+  const effectiveDirectionMode = deckInfo.portable ? 'one-way' : directionMode
   const balanceLabel = Math.abs(playbackBalance) < 0.02 ? 'CENTER' : playbackBalance < 0 ? `L ${Math.round(Math.abs(playbackBalance) * 100)}` : `R ${Math.round(playbackBalance * 100)}`
+  const meterLabel = model === 'hifi' ? 'VU' : model === 'terminal' ? 'PCM LEVEL' : model === 'portable' ? 'SIGNAL' : 'DATA LEVEL'
 
   return (
     <main className={`player-view player-${model}`} data-door-state={doorOpen ? 'open' : 'closed'} data-audio-owner="native-rust">
@@ -307,8 +316,8 @@ export function DeckView({ album, volume = 1, side, transport, model, doorOpen, 
       </div>
       <header className="player-heading">
         <div>
-          <p className="eyebrow">{model === 'hifi' ? 'Deck A / Studio transport' : 'Portable A / Personal stereo'}</p>
-          <h1>{model === 'hifi' ? 'TA-22 Reference' : 'WP-7 Field Player'}</h1>
+          <p className="eyebrow">{deckInfo.eyebrow}</p>
+          <h1>{deckInfo.name}</h1>
         </div>
         <div className="player-heading-actions">
           <div className="signal-note">
@@ -329,8 +338,8 @@ export function DeckView({ album, volume = 1, side, transport, model, doorOpen, 
         <span className="deck-wear-overlay" aria-hidden="true" />
         {deckDecal !== 'none' ? <span className={`deck-faceplate-decal decal-${deckDecal}`} aria-hidden="true">{deckDecal === 'service' ? 'CALIBRATED / TAPE LAB 84' : '⚡ SIGNAL DRIVE'}</span> : null}
         <div className="deck-topline">
-          <div className="maker-mark">TAPE <small>{model === 'hifi' ? 'precision sound system' : 'personal stereo'}</small></div>
-          <div className="deck-model">{model === 'hifi' ? 'TA-22 / STEREO CASSETTE DECK' : 'WP-7 / AUTO STOP'}</div>
+          <div className="maker-mark">TAPE <small>{deckInfo.mark}</small></div>
+          <div className="deck-model">{deckInfo.modelLine}</div>
         </div>
 
         <div className="deck-main">
@@ -342,12 +351,12 @@ export function DeckView({ album, volume = 1, side, transport, model, doorOpen, 
               <span className="door-reflection" aria-hidden="true" />
             </div>
             {doorOpen ? <button className="door-close-control" onClick={() => { const state = useTapeStore.getState(); if (state.foleyEnabled) playFoley('latch', state.foleyVolume); onDoorClose() }}>Close deck door</button> : null}
-            <div className="well-labels"><span>{model === 'hifi' ? 'FULL LOGIC CONTROL' : 'ANTI-ROLL MECHANISM'}</span><span>{model === 'hifi' ? 'QUARTZ LOCKED' : 'BATTERY / 2×AA'}</span></div>
+            <div className="well-labels"><span>{deckInfo.well}</span><span>{deckInfo.power}</span></div>
           </div>
 
           <div className="meter-bank">
-            <div className="vu-heading"><span>LEFT</span><strong>VU</strong><span>RIGHT</span></div>
-            <VuMeters playing={transport === 'playing'} />
+            <div className="vu-heading"><span>LEFT</span><strong>{meterLabel}</strong><span>RIGHT</span></div>
+            {model === 'hifi' ? <VuMeters playing={transport === 'playing'} /> : <LevelMeters playing={transport === 'playing'} label={meterLabel} />}
             <div className="counter-display">
               <span>SIDE {side}</span>
               <strong>{formatDuration(counterMs).padStart(5, '0')}</strong>
@@ -362,8 +371,8 @@ export function DeckView({ album, volume = 1, side, transport, model, doorOpen, 
           <label className="hardware-slider volume-control"><span><small>OUTPUT</small><strong>VOLUME</strong></span><input aria-label="Playback volume" type="range" min="0" max="100" value={Math.round(playbackVolume * 100)} onChange={(event) => setPlaybackVolume(Number(event.target.value) / 100)} /><output>{Math.round(playbackVolume * 100)}</output></label>
           <label className="hardware-slider balance-control"><span><small>STEREO</small><strong>BALANCE</strong></span><input aria-label="Playback balance" type="range" min="-100" max="100" value={Math.round(playbackBalance * 100)} onChange={(event) => setPlaybackBalance(Number(event.target.value) / 100)} /><output>{balanceLabel}</output></label>
           <div className="direction-selector" role="radiogroup" aria-label="Tape direction mode">
-            <span><small>DIRECTION</small><strong>{model === 'portable' ? 'MANUAL DECK' : 'AUTO REVERSE'}</strong></span>
-            {(['one-way', 'auto-reverse', 'repeat'] as const).map((mode) => <button key={mode} role="radio" aria-checked={effectiveDirectionMode === mode} disabled={model === 'portable' && mode !== 'one-way'} onClick={() => setDirectionMode(mode)}>{mode === 'one-way' ? '→' : mode === 'auto-reverse' ? '↔' : '↻'}<small>{mode.replace('-', ' ')}</small></button>)}
+            <span><small>DIRECTION</small><strong>{deckInfo.portable ? 'MANUAL DECK' : 'AUTO REVERSE'}</strong></span>
+            {(['one-way', 'auto-reverse', 'repeat'] as const).map((mode) => <button key={mode} role="radio" aria-checked={effectiveDirectionMode === mode} disabled={deckInfo.portable && mode !== 'one-way'} onClick={() => setDirectionMode(mode)}>{mode === 'one-way' ? '→' : mode === 'auto-reverse' ? '↔' : '↻'}<small>{mode.replace('-', ' ')}</small></button>)}
           </div>
           <div className="track-jump" role="group" aria-label="Track navigation">
             <button aria-label="Previous track" title="Previous track" onClick={() => changeTrack(-1)}><SkipBack size={15} /><span>PREV</span></button>
@@ -384,7 +393,7 @@ export function DeckView({ album, volume = 1, side, transport, model, doorOpen, 
             <TransportKey label="EJECT" disabled={transport !== 'stopped'} onPress={eject}><Upload size={18} /></TransportKey>
           </div>
 
-          <button className="flip-control" disabled={doorOpen} onClick={flip} title={model === 'hifi' ? 'Change direction manually; Side A will also auto-reverse at its end' : 'Portable model requires a manual side flip'}>
+          <button className="flip-control" disabled={doorOpen} onClick={flip} title={deckInfo.portable ? 'Portable model requires a manual side flip' : 'Change direction manually; Side A will also auto-reverse at its end'}>
             <RotateCcw size={18} />
             <span>FLIP</span>
             <strong>{side === 'A' ? 'B' : 'A'}</strong>
@@ -411,9 +420,7 @@ export function DeckView({ album, volume = 1, side, transport, model, doorOpen, 
         </div>
 
         <div className="deck-footer">
-          <span>{model === 'hifi' ? 'TYPE II CALIBRATION / AUTO REVERSE' : 'MANUAL REVERSE / AUTO STOP'}</span>
-          <span>{model === 'hifi' ? '20Hz—22kHz' : '40Hz—16kHz'}</span>
-          <span>{model === 'hifi' ? '3 HEAD / DIRECT DRIVE' : 'BELT DRIVE / PORTABLE'}</span>
+          {deckInfo.footer.map((label) => <span key={label}>{label}</span>)}
         </div>
       </section>
 

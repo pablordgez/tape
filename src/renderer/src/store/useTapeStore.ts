@@ -6,8 +6,9 @@ import type { AlbumAppearanceInput } from '../../../shared/library'
 
 export type AppView = 'collection' | 'case' | 'player' | 'mixtape' | 'settings'
 export type TransportState = 'stopped' | 'playing' | 'paused'
-export type DeckModel = 'hifi' | 'portable'
-export type DeckSkin = 'brushed-silver' | 'midnight' | 'field-orange'
+export type DeckModel = 'hifi' | 'portable' | 'terminal' | 'cyberdeck'
+export type DeckSkin = 'brushed-silver' | 'midnight' | 'field-orange' | 'black-minimal' | 'white-minimal' | 'retrofuturist' | 'black-terminal' | 'cyberdeck'
+export type AppSkin = 'studio' | 'black-minimal' | 'white-minimal' | 'retrofuturist' | 'black-terminal' | 'cyberdeck'
 export type DeckTrim = 'chrome' | 'black' | 'brass'
 export type DeckIllumination = 'amber' | 'green' | 'blue' | 'off'
 export type DeckDecal = 'none' | 'service' | 'bolt'
@@ -15,7 +16,7 @@ export interface DeckCosmetics { skin: DeckSkin; trim: DeckTrim; illumination: D
 export type CaseAppearancePreset = Omit<AlbumAppearanceInput, 'presetId'>
 export type DirectionMode = 'one-way' | 'auto-reverse' | 'repeat'
 export type VisualizerMode = 'oscilloscope' | 'spectrum' | 'waterfall' | 'vectorscope' | 'classic'
-export type VisualizerPalette = 'ember' | 'phosphor' | 'ice' | 'ultraviolet'
+export type VisualizerPalette = 'ember' | 'phosphor' | 'ice' | 'ultraviolet' | 'monochrome' | 'paper' | 'orbital' | 'field'
 export type VisualizerFps = 24 | 30 | 60
 export type ShortcutAction = 'previousTrack' | 'playPause' | 'nextTrack' | 'resetCounter'
 export type ShortcutBindings = Record<ShortcutAction, string>
@@ -60,6 +61,7 @@ interface TapeState {
   visualizerIntensity: number
   scopeZoom: number
   visualizerFps: VisualizerFps
+  appSkin: AppSkin
   deckModel: DeckModel
   deckSkin: DeckSkin
   deckTrim: DeckTrim
@@ -106,6 +108,7 @@ interface TapeState {
   setVisualizerIntensity: (intensity: number) => void
   setScopeZoom: (zoom: number) => void
   setVisualizerFps: (fps: VisualizerFps) => void
+  setAppSkin: (skin: AppSkin) => void
   setDeckModel: (model: DeckModel) => void
   setDeckSkin: (skin: DeckSkin) => void
   setDeckTrim: (trim: DeckTrim) => void
@@ -154,6 +157,7 @@ export const useTapeStore = create<TapeState>()(
       visualizerIntensity: 0.82,
       scopeZoom: 1,
       visualizerFps: 60,
+      appSkin: 'studio',
       deckModel: 'hifi',
       deckSkin: 'brushed-silver',
       deckTrim: 'chrome',
@@ -226,6 +230,7 @@ export const useTapeStore = create<TapeState>()(
       setVisualizerIntensity: (visualizerIntensity) => set({ visualizerIntensity: Math.max(0.1, Math.min(1, visualizerIntensity)) }),
       setScopeZoom: (scopeZoom) => set({ scopeZoom: Math.max(1, Math.min(8, Math.round(scopeZoom))) }),
       setVisualizerFps: (visualizerFps) => set({ visualizerFps }),
+      setAppSkin: (appSkin) => set({ appSkin }),
       setDeckModel: (deckModel) => set({ deckModel }),
       setDeckSkin: (deckSkin) => set({ deckSkin }),
       setDeckTrim: (deckTrim) => set({ deckTrim }),
@@ -277,6 +282,7 @@ export const useTapeStore = create<TapeState>()(
         visualizerIntensity: state.visualizerIntensity,
         scopeZoom: state.scopeZoom,
         visualizerFps: state.visualizerFps,
+        appSkin: state.appSkin,
         deckModel: state.deckModel,
         deckSkin: state.deckSkin,
         deckTrim: state.deckTrim,

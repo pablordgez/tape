@@ -43,6 +43,7 @@ export default function App(): React.JSX.Element {
   const deckDoorOpen = useTapeStore((state) => state.deckDoorOpen)
   const side = useTapeStore((state) => state.side)
   const transport = useTapeStore((state) => state.transport)
+  const appSkin = useTapeStore((state) => state.appSkin)
   const deckModel = useTapeStore((state) => state.deckModel)
   const navigate = useTapeStore((state) => state.navigate)
   const inspectAlbum = useTapeStore((state) => state.inspectAlbum)
@@ -73,9 +74,11 @@ export default function App(): React.JSX.Element {
     document.documentElement.dataset.highContrast = preferences.highContrast ? 'true' : 'false'
     document.documentElement.dataset.largeUi = preferences.largeUi ? 'true' : 'false'
     document.documentElement.dataset.lowGraphics = preferences.lowGraphics ? 'true' : 'false'
+    document.documentElement.dataset.appSkin = preferences.appSkin
   }, [])
 
   useEffect(() => { document.documentElement.lang = locale }, [locale])
+  useEffect(() => { document.documentElement.dataset.appSkin = appSkin }, [appSkin])
 
   const casePhase = inspectedAlbumId === heldAlbumId && inspectedVolume === heldVolume
     ? 'held'
@@ -121,7 +124,7 @@ export default function App(): React.JSX.Element {
   }
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell app-skin-${appSkin}`}>
       <div className="sr-only" role="status" aria-live="polite" aria-atomic="true" data-accessibility-status>{accessibilityStatus}</div>
       <header className="masthead">
         <button className="wordmark" onClick={() => navigate('collection')} aria-label={t('app.home')}>
