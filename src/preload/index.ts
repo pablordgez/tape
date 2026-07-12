@@ -20,6 +20,7 @@ export interface TapeDesktopApi {
   clearEnrichmentCache: () => Promise<EnrichmentCacheInfo>
   searchArtwork: (albumId: string) => Promise<ArtworkSearchResult>
   approveArtwork: (albumId: string, candidateId: string) => Promise<LibrarySnapshot>
+  restoreLocalArtwork: (albumId: string) => Promise<LibrarySnapshot>
   updateAlbumAppearance: (albumId: string, appearance: AlbumAppearanceInput) => Promise<LibrarySnapshot>
   chooseAlbumAppearanceImage: (albumId: string) => Promise<LibrarySnapshot>
   exportDiagnostics: () => Promise<{ canceled: boolean; filePath?: string }>
@@ -62,6 +63,7 @@ const api: TapeDesktopApi = {
   clearEnrichmentCache: () => ipcRenderer.invoke('enrichment:clear-cache') as Promise<EnrichmentCacheInfo>,
   searchArtwork: (albumId) => ipcRenderer.invoke('enrichment:search', albumId) as Promise<ArtworkSearchResult>,
   approveArtwork: (albumId, candidateId) => ipcRenderer.invoke('enrichment:approve', albumId, candidateId) as Promise<LibrarySnapshot>,
+  restoreLocalArtwork: (albumId) => ipcRenderer.invoke('enrichment:restore-local-artwork', albumId) as Promise<LibrarySnapshot>,
   updateAlbumAppearance: (albumId, appearance) => ipcRenderer.invoke('appearance:update', albumId, appearance) as Promise<LibrarySnapshot>,
   chooseAlbumAppearanceImage: (albumId) => ipcRenderer.invoke('appearance:choose-image', albumId) as Promise<LibrarySnapshot>,
   exportDiagnostics: () => ipcRenderer.invoke('diagnostics:export') as Promise<{ canceled: boolean; filePath?: string }>,

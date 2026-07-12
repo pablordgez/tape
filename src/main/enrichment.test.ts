@@ -67,18 +67,23 @@ describe('artwork enrichment consent boundary', () => {
     })
     expect(await readFile(service.artworkPath(album.id) as string)).toEqual(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
 
+    await service.restoreLocalArtwork(album.id)
+    expect(service.decorate(snapshot).albums[0]?.artworkUrl).toBeUndefined()
+    expect(service.decorate(snapshot).albums[0]?.artworkProvenance).toBeUndefined()
+    expect(service.artworkPath(album.id)).toBeUndefined()
+
     const cached = await service.search(album)
     expect(cached.fromCache).toBe(true)
     expect(calls).toHaveLength(4)
 
     await service.setEnabled(false)
     expect(calls).toHaveLength(4)
-    expect(service.decorate(snapshot).albums[0]?.artworkUrl).toBe('tape-art://album/album-1')
+    expect(service.decorate(snapshot).albums[0]?.artworkUrl).toBeUndefined()
     const reopened = new EnrichmentService(directory, fetcher, () => 1_700_000_000_000)
     await reopened.initialize()
     expect(reopened.settings().enabled).toBe(false)
-    expect(reopened.decorate(snapshot).albums[0]?.artworkProvenance).toMatchObject({ imageId: '42' })
-    expect(await readFile(reopened.artworkPath(album.id) as string)).toHaveLength(8)
+    expect(reopened.decorate(snapshot).albums[0]?.artworkProvenance).toBeUndefined()
+    expect(reopened.artworkPath(album.id)).toBeUndefined()
   })
 
   it('does not cache an empty result when Cover Art Archive has a transient failure', async () => {

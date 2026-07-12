@@ -175,6 +175,14 @@ export class EnrichmentService {
     return approved ? join(this.artworkDirectory, approved.fileName) : undefined
   }
 
+  async restoreLocalArtwork(albumId: string): Promise<void> {
+    const approved = this.approved[albumId]
+    if (!approved) return
+    await rm(join(this.artworkDirectory, approved.fileName), { force: true })
+    delete this.approved[albumId]
+    await this.persist()
+  }
+
   async search(album: Pick<LibraryAlbum, 'id' | 'title' | 'artist'>): Promise<ArtworkSearchResult> {
     if (!this.enabled) throw new Error('Artwork enrichment is disabled. Enable it in Settings before searching.')
     const query = `releasegroup:"${escapeLucene(album.title)}" AND artist:"${escapeLucene(album.artist)}"`

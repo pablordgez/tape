@@ -1,4 +1,4 @@
-import { Check, ImagePlus, LoaderCircle, ShieldCheck } from 'lucide-react'
+import { Check, ImagePlus, LoaderCircle, RotateCcw, ShieldCheck } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { ArtworkCandidate, LibraryAlbum } from '../../../shared/library'
 
@@ -12,6 +12,7 @@ export function ArtworkEnrichmentPanel({ album, onOpenSettings }: ArtworkEnrichm
   const [candidates, setCandidates] = useState<ArtworkCandidate[]>([])
   const [searching, setSearching] = useState(false)
   const [approvingId, setApprovingId] = useState<string | null>(null)
+  const [restoring, setRestoring] = useState(false)
   const [error, setError] = useState('')
   const [fromCache, setFromCache] = useState(false)
   const [hasSearched, setHasSearched] = useState(false)
@@ -59,11 +60,37 @@ export function ArtworkEnrichmentPanel({ album, onOpenSettings }: ArtworkEnrichm
     }
   }
 
+  const restoreLocalArtwork = async (): Promise<void> => {
+    const api = window.tapeDesktop
+    if (!api) return
+    setRestoring(true)
+    setError('')
+    try {
+      await api.restoreLocalArtwork(album.id)
+      setCandidates([])
+      setHasSearched(false)
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Local artwork could not be restored.')
+    } finally {
+      setRestoring(false)
+    }
+  }
+
+  const approvedArtwork = album.artworkProvenance ? (
+    <div className="enrichment-approved">
+      <p><Check size={13} /> Approved Cover Art Archive image · MBID {album.artworkProvenance.releaseGroupId}</p>
+      <button onClick={() => void restoreLocalArtwork()} disabled={restoring}><RotateCcw size={13} /> {restoring ? 'Restoring…' : 'Restore local artwork'}</button>
+    </div>
+  ) : null
+
   return (
     <section className="enrichment-panel">
       <header><div><span>ARTWORK ARCHIVE</span><strong>Review before applying</strong></div><ShieldCheck size={17} /></header>
       {enabled === false ? (
-        <div className="enrichment-disabled"><p>Online artwork is off. Tape will not contact any provider until you enable it.</p><button onClick={onOpenSettings}>Open privacy settings</button></div>
+        <>
+          <div className="enrichment-disabled"><p>Online artwork is off. Tape will not contact any provider until you enable it.</p><button onClick={onOpenSettings}>Open privacy settings</button></div>
+          {approvedArtwork}
+        </>
       ) : (
         <>
           <div className="enrichment-search-row">
@@ -89,7 +116,7 @@ export function ArtworkEnrichmentPanel({ album, onOpenSettings }: ArtworkEnrichm
               : 'Search approved Cover Art Archive results. Nothing is applied automatically.'}
             </p>
           ) : null}
-          {album.artworkProvenance ? <p className="enrichment-approved"><Check size={13} /> Approved Cover Art Archive image · MBID {album.artworkProvenance.releaseGroupId}</p> : null}
+          {approvedArtwork}
         </>
       )}
       {error ? <p className="enrichment-error" role="alert">{error}</p> : null}

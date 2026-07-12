@@ -408,6 +408,16 @@ function registerEnrichmentIpc(): void {
     broadcastLibrary(snapshot)
     return decorated
   })
+  ipcMain.handle('enrichment:restore-local-artwork', async (event, albumId: unknown) => {
+    trustedSenderUrl(event)
+    if (!validShortId(albumId)) throw new Error('Invalid album identifier.')
+    const snapshot = await libraryManager.getSnapshot()
+    if (!snapshot.albums.some((album) => album.id === albumId)) throw new Error('Album is not in the current library.')
+    await enrichmentService.restoreLocalArtwork(albumId)
+    const decorated = enrichmentService.decorate(snapshot)
+    broadcastLibrary(snapshot)
+    return decorated
+  })
 }
 
 function validAppearance(value: unknown): value is AlbumAppearanceInput {

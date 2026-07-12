@@ -805,7 +805,10 @@ p {
 .confidence-medium { border-color: rgba(174,133,67,.4); color: #b8945d; }
 .confidence-low { color: #8b7569; }
 .enrichment-empty { padding: 3px 15px 15px; }
-.enrichment-approved { display: flex; align-items: center; gap: 7px; margin: 0; padding: 12px 15px; border-top: 1px solid rgba(230,223,207,.07); color: #8ead88; font-size: 7px; }
+.enrichment-approved { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 15px; border-top: 1px solid rgba(230,223,207,.07); color: #8ead88; font-size: 7px; }
+.enrichment-approved p { display: flex; align-items: center; gap: 7px; margin: 0; }
+.enrichment-approved button { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 5px; min-height: 27px; padding: 5px 7px; border: 1px solid rgba(142, 173, 136, .4); color: #a5c39f; background: transparent; font: inherit; cursor: pointer; text-transform: uppercase; }
+.enrichment-approved button:disabled { opacity: .5; cursor: wait; }
 .enrichment-error,
 .settings-error { margin: 0; padding: 10px 15px; border-top: 1px solid rgba(173,59,43,.3); color: #c27c6c; font-family: var(--editorial); font-size: 11px; }
 .network-privacy-note { margin: 10px 0 0; color: #797267; font-family: var(--editorial); font-size: 11px; }
