@@ -76,6 +76,31 @@ describe('large collection shelf', () => {
     expect(container.querySelector('.spine-label')).toHaveAttribute('title', `${longTitleAlbum.title} — ${longTitleAlbum.artist}`)
   })
 
+  it('shrinks unbroken title words and chooses readable ink unless customized', async () => {
+    const longWordAlbum = { ...album(0), title: 'Supercalifragilisticexpialidocious' }
+    const lightLabelAlbum = { ...album(1), palette: ['#333333', '#f5f5f0', '#777777'] as const }
+    const customInkAlbum = {
+      ...album(2),
+      appearance: {
+        presetId: 'custom' as const,
+        primaryColor: '#222222', secondaryColor: '#eeeeee', paperColor: '#c2185b', imageMode: 'none' as const,
+        typography: 'editorial' as const, wear: 0, updatedAt: new Date(0).toISOString()
+      }
+    }
+    const snapshot: LibrarySnapshot = {
+      roots: [{ id: 'root', name: 'Music', path: 'C:\\Music' }],
+      albums: [longWordAlbum, lightLabelAlbum, customInkAlbum], issues: [], groupingIssues: [], scanning: false
+    }
+    const { container } = render(<CollectionView snapshot={snapshot} error={null} onSelect={vi.fn()} onAddFolders={vi.fn()} onRescan={vi.fn()} onCancelScan={vi.fn()} onRemoveRoot={vi.fn()} onResolveGrouping={vi.fn()} />)
+    await waitFor(() => expect(container.querySelectorAll('.album-spine')).toHaveLength(3))
+    const spines = Array.from(container.querySelectorAll<HTMLElement>('.album-spine'))
+    expect(spines[0]?.style.getPropertyValue('--spine-title-size')).toBe('8px')
+    expect(spines[0]?.style.getPropertyValue('--spine-ink')).toBe('#fffaf0')
+    expect(spines[1]?.style.getPropertyValue('--spine-ink')).toBe('#11110f')
+    expect(spines[2]?.style.getPropertyValue('--spine-ink')).toBe('#c2185b')
+    expect(spines[2]).toHaveAttribute('data-custom-spine-ink', 'true')
+  })
+
   it('does not alternate cassette heights or tilt patterns by collection position', async () => {
     const snapshot: LibrarySnapshot = {
       roots: [{ id: 'root', name: 'Music', path: 'C:\\Music' }],

@@ -29,6 +29,31 @@ const SPINE_MAX_WIDTH = 114
 const SPINE_VIEWPORT_RATIO = 0.083
 const SPINE_GAP = 7
 
+function spineTitleSize(title: string): number {
+  const length = Array.from(title).length
+  const longestWord = Math.max(0, ...title.trim().split(/\s+/u).map((word) => Array.from(word).length))
+  const titleSize = length > 54 ? 11 : length > 36 ? 13 : length > 22 ? 15 : 18
+  const wordSize = longestWord > 28 ? 8 : longestWord > 23 ? 9 : longestWord > 18 ? 10 : longestWord > 14 ? 12 : longestWord > 10 ? 14 : 18
+  return Math.min(titleSize, wordSize)
+}
+
+function parseHex(color: string): readonly [number, number, number] | null {
+  const value = color.trim().replace(/^#/, '')
+  const expanded = value.length === 3 ? value.split('').map((channel) => channel.repeat(2)).join('') : value
+  if (!/^[\da-f]{6}$/i.test(expanded)) return null
+  return [Number.parseInt(expanded.slice(0, 2), 16), Number.parseInt(expanded.slice(2, 4), 16), Number.parseInt(expanded.slice(4, 6), 16)]
+}
+
+function readableInk(background: string, darken = 1): string {
+  const rgb = parseHex(background)
+  if (!rgb) return '#fffaf0'
+  const channels = rgb.map((channel) => channel * darken / 255).map((channel) => channel <= .04045 ? channel / 12.92 : ((channel + .055) / 1.055) ** 2.4)
+  const luminance = channels[0]! * .2126 + channels[1]! * .7152 + channels[2]! * .0722
+  const darkContrast = (luminance + .05) / .055
+  const lightContrast = 1.05 / (luminance + .05)
+  return darkContrast >= lightContrast ? '#11110f' : '#fffaf0'
+}
+
 function CraftSpine({ document }: { document: ArtworkDocument }): React.JSX.Element {
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
@@ -47,19 +72,25 @@ const AlbumSpine = memo(function AlbumSpine({ album, index, onSelect }: AlbumSpi
   } catch (error) {
     if (!(error instanceof CassetteCapacityError)) throw error
   }
+  const hasArtwork = album.appearance?.imageMode !== 'none' && Boolean(album.appearance?.customImageUrl || album.artworkUrl)
+  const explicitInk = album.appearance?.paperColor
+  const labelColor = album.appearance?.secondaryColor ?? album.palette[1]
+  const caseColor = album.appearance?.primaryColor ?? album.palette[0]
   const style = {
-    '--spine-a': album.appearance?.primaryColor ?? album.palette[0],
-    '--spine-b': album.appearance?.secondaryColor ?? album.palette[1],
+    '--spine-a': caseColor,
+    '--spine-b': labelColor,
     '--spine-paper': album.appearance?.paperColor ?? album.palette[2],
+    '--spine-ink': explicitInk ?? (hasArtwork ? '#fffaf0' : readableInk(labelColor, .85)),
+    '--spine-case-ink': explicitInk ?? readableInk(caseColor),
     '--spine-delay': `${Math.min(index, 20) * 38}ms`,
     '--spine-image': album.appearance?.imageMode === 'none' ? 'none' : (album.appearance?.customImageUrl ?? album.artworkUrl) ? `url("${album.appearance?.customImageUrl ?? album.artworkUrl}")` : 'none',
     '--spine-wear': album.appearance?.wear ?? 0,
-    '--spine-title-size': `${album.title.length > 54 ? 11 : album.title.length > 36 ? 13 : album.title.length > 22 ? 15 : 18}px`
+    '--spine-title-size': `${spineTitleSize(album.title)}px`
   } as CSSProperties
   const missingCount = album.tracks.filter((track) => !track.available).length
 
   return (
-    <button className={`album-spine${album.appearance?.imageMode !== 'none' && (album.appearance?.customImageUrl || album.artworkUrl) ? ' has-artwork' : ''}${album.appearance?.typography === 'mono' ? ' spine-mono' : ''}`} style={style} aria-posinset={index + 1} onClick={() => onSelect(album.id)}>
+    <button className={`album-spine${hasArtwork ? ' has-artwork' : ''}${album.appearance?.typography === 'mono' ? ' spine-mono' : ''}`} style={style} data-custom-spine-ink={explicitInk ? 'true' : 'false'} aria-posinset={index + 1} onClick={() => onSelect(album.id)}>
       <span className="spine-plastic" aria-hidden="true" />
       {album.appearance?.craft?.layers.length ? <CraftSpine document={album.appearance.craft} /> : null}
       <span className="spine-label" title={`${album.title} — ${album.artist}`}>

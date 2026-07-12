@@ -585,7 +585,7 @@ p {
   overflow: hidden;
   border: 1px solid rgba(255, 255, 255, 0.19);
   border-radius: 3px 3px 0 0;
-  color: var(--spine-paper);
+  color: var(--spine-ink, var(--spine-paper));
   background: linear-gradient(92deg, rgba(255, 255, 255, 0.2), transparent 13%, transparent 84%, rgba(0, 0, 0, 0.55)), var(--spine-a);
   box-shadow: 5px 4px 10px rgba(0, 0, 0, 0.42);
   cursor: pointer;
@@ -652,14 +652,16 @@ p {
   font-weight: 620;
   line-height: 1.05;
   letter-spacing: 0.01em;
-  overflow-wrap: anywhere;
+  overflow-wrap: normal;
+  word-break: normal;
+  hyphens: none;
   text-align: left;
 }
 
 .spine-label > span:not(.spine-catalog) {
   max-height: 74px;
   overflow: hidden;
-  color: color-mix(in srgb, var(--spine-paper) 76%, transparent);
+  color: color-mix(in srgb, var(--spine-ink, var(--spine-paper)) 76%, transparent);
   font-size: 7px;
   letter-spacing: 0.13em;
   text-transform: uppercase;
@@ -678,7 +680,7 @@ p {
   left: 12px;
   display: flex;
   justify-content: space-between;
-  color: var(--spine-b);
+  color: color-mix(in srgb, var(--spine-case-ink, var(--spine-b)) 82%, transparent);
   font-size: 6px;
   font-weight: 600;
 }
@@ -3196,7 +3198,9 @@ html[data-app-skin='black-terminal'] .primary-action:hover { border-color: #efef
 html[data-app-skin='cyberdeck'] .primary-action { border-color: #747e44; color: #d9d49c; background: #202816; box-shadow: 2px 2px 0 #080b05; }
 
 /* A modal portal and fixed geometry prevent skins from turning the visualizer into inline content. */
-html[data-app-skin] .visualizer-workspace { position: fixed !important; z-index: 1000 !important; inset: 0 !important; width: 100vw; height: 100vh; max-width: none; max-height: none; }
+html[data-visualizer-open='true'],
+html[data-visualizer-open='true'] body { overflow: hidden !important; overscroll-behavior: none; }
+html[data-app-skin] .visualizer-workspace { position: fixed !important; z-index: 1000 !important; inset: 0 !important; width: auto !important; height: auto !important; max-width: none; max-height: none; }
 html[data-app-skin='black-terminal'] .visualizer-workspace { display: grid !important; grid-template-rows: auto 1fr auto auto; border: 0 !important; color: #e8e8e8; background: #050505; }
 html[data-app-skin='black-terminal'] .visualizer-workspace > header, html[data-app-skin='black-terminal'] .visualizer-workspace > nav, html[data-app-skin='black-terminal'] .visualizer-controls { border-color: #3f3f3f; background: #080808; backdrop-filter: none; }
 html[data-app-skin='black-terminal'] .visualizer-stage { background: repeating-linear-gradient(0deg, rgba(255,255,255,.035) 0 1px, transparent 1px 4px), #050505; }
@@ -3559,20 +3563,22 @@ html[data-app-skin='black-minimal'] .album-spine {
   border-top-color: #777;
   background: linear-gradient(90deg, #0b0b0b 0 7px, color-mix(in srgb, var(--spine-a) 18%, #111) 7px calc(100% - 7px), #050505 calc(100% - 7px));
 }
+html[data-app-skin='black-minimal'] .album-spine:not([data-custom-spine-ink='true']) :is(.spine-label, .spine-meta) { color: #f2f2ef; }
 html[data-app-skin='black-minimal'] .album-spine .spine-plastic { border: 0; box-shadow: inset 1px 0 #555, inset -1px 0 #000; }
 html[data-app-skin='black-minimal'] .album-spine:not(.has-artwork) .spine-label { right: 12px; left: 12px; border-left: 1px solid #555; background: #0d0d0d; box-shadow: none; }
-html[data-app-skin='black-minimal'] .album-spine .spine-meta { color: #aaa; }
+html[data-app-skin='black-minimal'] .album-spine:not([data-custom-spine-ink='true']) .spine-meta { color: #aaa; }
 
 html[data-app-skin='white-minimal'] .album-spine {
-  color: #1e1e1b;
   border: 1px solid #aaa9a2;
   background: linear-gradient(90deg, #d9d9d3 0 6px, color-mix(in srgb, var(--spine-a) 12%, #f6f6f1) 6px calc(100% - 5px), #c9c9c2 calc(100% - 5px));
   box-shadow: 2px 3px 0 rgba(0,0,0,.13);
 }
+html[data-app-skin='white-minimal'] .album-spine:not(.has-artwork):not([data-custom-spine-ink='true']) .spine-label { color: #1e1e1b; }
+html[data-app-skin='white-minimal'] .album-spine.has-artwork:not([data-custom-spine-ink='true']) .spine-label { color: #fffaf0; }
 html[data-app-skin='white-minimal'] .album-spine .spine-plastic { border: 3px solid rgba(255,255,255,.7); box-shadow: inset 1px 0 #aaa; }
-html[data-app-skin='white-minimal'] .album-spine:not(.has-artwork) .spine-label { color: #1e1e1b; background: color-mix(in srgb, var(--spine-b) 10%, #ecece6); box-shadow: 0 0 0 1px #b9b9b2; }
-html[data-app-skin='white-minimal'] .album-spine .spine-label > span:not(.spine-catalog),
-html[data-app-skin='white-minimal'] .album-spine .spine-meta { color: #575752; }
+html[data-app-skin='white-minimal'] .album-spine:not(.has-artwork) .spine-label { background: color-mix(in srgb, var(--spine-b) 10%, #ecece6); box-shadow: 0 0 0 1px #b9b9b2; }
+html[data-app-skin='white-minimal'] .album-spine:not([data-custom-spine-ink='true']) .spine-label > span:not(.spine-catalog),
+html[data-app-skin='white-minimal'] .album-spine:not([data-custom-spine-ink='true']) .spine-meta { color: #575752; }
 
 html[data-app-skin='retrofuturist'] .tape-cabinet {
   padding: 64px 38px 0;
@@ -3584,33 +3590,36 @@ html[data-app-skin='retrofuturist'] .tape-cabinet {
 html[data-app-skin='retrofuturist'] .tape-cabinet::before,
 html[data-app-skin='retrofuturist'] .tape-cabinet::after { width: 16px; background: #d45b38; }
 html[data-app-skin='retrofuturist'] .album-spine {
-  color: #f4ecd7;
   border: 2px solid #183f45;
   border-radius: 18px 18px 3px 3px;
   background: linear-gradient(90deg, rgba(255,255,255,.35), transparent 18% 78%, rgba(24,63,69,.26)), color-mix(in srgb, var(--spine-a) 48%, #d8d0b8);
   box-shadow: 3px 4px 0 rgba(24,63,69,.7);
 }
+html[data-app-skin='retrofuturist'] .album-spine:not([data-custom-spine-ink='true']) .spine-label { color: #f4ecd7; }
+html[data-app-skin='retrofuturist'] .album-spine:not([data-custom-spine-ink='true']) .spine-meta { color: #183f45; }
 html[data-app-skin='retrofuturist'] .album-spine .spine-plastic { border: 5px solid rgba(238,230,209,.38); border-radius: 15px 15px 0 0; box-shadow: inset 2px 0 rgba(255,255,255,.24), inset -2px 0 rgba(24,63,69,.25); }
 html[data-app-skin='retrofuturist'] .album-spine .spine-plastic::before { position: absolute; top: 14px; left: 50%; width: 9px; height: 9px; border: 2px solid #183f45; border-radius: 50%; content: ''; background: #e2a04b; box-shadow: 0 275px 0 -2px #d45b38, 0 275px 0 0 #183f45; transform: translateX(-50%); }
-html[data-app-skin='retrofuturist'] .album-spine:not(.has-artwork) .spine-label { top: 34px; bottom: 72px; border-radius: 999px; color: #f4ecd7; background: color-mix(in srgb, var(--spine-b) 52%, #183f45); box-shadow: inset 0 0 0 2px rgba(238,230,209,.28); }
+html[data-app-skin='retrofuturist'] .album-spine:not(.has-artwork) .spine-label { top: 34px; bottom: 72px; border-radius: 999px; background: color-mix(in srgb, var(--spine-b) 52%, #183f45); box-shadow: inset 0 0 0 2px rgba(238,230,209,.28); }
 html[data-app-skin='retrofuturist'] .shelf-edge { border-color: #183f45; color: #eee6d1; background: #183f45; box-shadow: none; }
 
 html[data-app-skin='black-terminal'] .album-spine {
-  color: #e6e6e6;
   border: 1px solid #626262;
   background: repeating-linear-gradient(0deg, rgba(255,255,255,.025) 0 1px, transparent 1px 4px), color-mix(in srgb, var(--spine-a) 10%, #080808);
 }
+html[data-app-skin='black-terminal'] .album-spine:not([data-custom-spine-ink='true']) :is(.spine-label, .spine-meta) { color: #e6e6e6; }
 html[data-app-skin='black-terminal'] .album-spine .spine-plastic { inset: 4px; border: 1px dashed #555; box-shadow: none; }
-html[data-app-skin='black-terminal'] .album-spine:not(.has-artwork) .spine-label { border: 1px solid #555; color: #ededed; background: #050505; box-shadow: none; }
+html[data-app-skin='black-terminal'] .album-spine:not(.has-artwork) .spine-label { border: 1px solid #555; background: #050505; box-shadow: none; }
 html[data-app-skin='black-terminal'] .album-spine .spine-label strong,
 html[data-app-skin='black-terminal'] .album-spine .spine-meta { font-family: var(--mono); letter-spacing: .08em; }
 
 html[data-app-skin='cyberdeck'] .album-spine {
-  color: #d9d49c;
   border: 3px solid #747e44;
   background: repeating-linear-gradient(135deg, rgba(205,216,115,.08) 0 6px, transparent 6px 12px), color-mix(in srgb, var(--spine-a) 14%, #151c0f);
   box-shadow: 3px 4px 0 #070a04;
 }
+html[data-app-skin='cyberdeck'] .album-spine:not(.has-artwork):not([data-custom-spine-ink='true']) .spine-label,
+html[data-app-skin='cyberdeck'] .album-spine:not([data-custom-spine-ink='true']) .spine-meta { color: #d9d49c; }
+html[data-app-skin='cyberdeck'] .album-spine.has-artwork:not([data-custom-spine-ink='true']) .spine-label { color: #fffaf0; }
 html[data-app-skin='cyberdeck'] .album-spine .spine-plastic { border: 3px solid #303a20; box-shadow: inset 2px 0 #89934d, inset -2px 0 #080b05; }
 html[data-app-skin='cyberdeck'] .album-spine .spine-plastic::before,
 html[data-app-skin='cyberdeck'] .album-spine .spine-plastic::after { position: absolute; left: 50%; width: 6px; height: 6px; border: 1px solid #090d06; border-radius: 1px; content: ''; background: #9aa255; transform: translateX(-50%); }

@@ -36,7 +36,7 @@ const VISUALIZER_PALETTES: Record<VisualizerPalette, { label: string; primary: s
   ultraviolet: { label: 'Ultraviolet', primary: '#d78cff', secondary: '#ff6c9e', primaryRgb: [0.67, 0.2, 1], secondaryRgb: [1, 0.14, 0.42], hue: 282 },
   monochrome: { label: 'Monochrome', primary: '#f2f2f2', secondary: '#8c8c8c', primaryRgb: [0.89, 0.89, 0.89], secondaryRgb: [0.26, 0.26, 0.26], hue: 0 },
   paper: { label: 'Graphite', primary: '#262622', secondary: '#73736c', primaryRgb: [0.02, 0.02, 0.018], secondaryRgb: [0.17, 0.17, 0.15], hue: 54 },
-  orbital: { label: 'Orbital', primary: '#ff5b9f', secondary: '#76e6d4', primaryRgb: [1, 0.1, 0.34], secondaryRgb: [0.18, 0.78, 0.68], hue: 324 },
+  orbital: { label: 'Orbital', primary: '#d45b38', secondary: '#9bb7a9', primaryRgb: [0.66, 0.11, 0.04], secondaryRgb: [0.33, 0.47, 0.4], hue: 14 },
   field: { label: 'Field', primary: '#d9d49c', secondary: '#859150', primaryRgb: [0.7, 0.68, 0.34], secondaryRgb: [0.24, 0.34, 0.12], hue: 70 }
 }
 
@@ -509,6 +509,19 @@ export function VisualizerWorkspace({ mode, onModeChange, onClose }: VisualizerW
     window.addEventListener('keydown', handleKey)
     return () => window.removeEventListener('keydown', handleKey)
   }, [mode, onClose, onModeChange])
+
+  useEffect(() => {
+    const previousHtmlOverflow = document.documentElement.style.overflow
+    const previousBodyOverflow = document.body.style.overflow
+    document.documentElement.dataset.visualizerOpen = 'true'
+    document.documentElement.style.overflow = 'hidden'
+    document.body.style.overflow = 'hidden'
+    return () => {
+      delete document.documentElement.dataset.visualizerOpen
+      document.documentElement.style.overflow = previousHtmlOverflow
+      document.body.style.overflow = previousBodyOverflow
+    }
+  }, [])
 
   const workspace = (
     <section className="visualizer-workspace" role="dialog" aria-modal="true" aria-label="Audio visualizers">
