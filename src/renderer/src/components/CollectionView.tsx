@@ -1,4 +1,4 @@
-import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { memo, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { FolderOpen, FolderPlus, RefreshCw, Search, SlidersHorizontal, X } from 'lucide-react'
 import type { GroupingResolution, LibraryAlbum, LibrarySnapshot } from '../../../shared/library'
 import { allocateAlbum, CassetteCapacityError, formatDuration } from '../domain/cassette'
@@ -25,7 +25,7 @@ interface AlbumSpineProps {
 }
 
 const SPINE_MIN_WIDTH = 84
-const SPINE_MAX_WIDTH = 114
+const SPINE_MAX_WIDTH = 168
 const SPINE_VIEWPORT_RATIO = 0.083
 const SPINE_GAP = 7
 
@@ -54,6 +54,41 @@ function readableInk(background: string, darken = 1): string {
   return darkContrast >= lightContrast ? '#11110f' : '#fffaf0'
 }
 
+function SpineTitle({ title }: { title: string }): React.JSX.Element {
+  const ref = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    const element = ref.current
+    if (!element) return undefined
+    let frame = 0
+    let active = true
+    const fit = (): void => {
+      if (!active || !element.clientWidth || !element.clientHeight) return
+      element.style.fontSize = ''
+      let size = Number.parseFloat(getComputedStyle(element).fontSize)
+      const overflows = (): boolean => element.scrollHeight > element.clientHeight + 1 || element.scrollWidth > element.clientWidth + 1
+      while (size > 5 && overflows()) {
+        size = Math.max(5, size - .5)
+        element.style.fontSize = `${size}px`
+      }
+    }
+    const scheduleFit = (): void => {
+      window.cancelAnimationFrame(frame)
+      frame = window.requestAnimationFrame(fit)
+    }
+    const observer = new ResizeObserver(scheduleFit)
+    observer.observe(element)
+    if (element.parentElement) observer.observe(element.parentElement)
+    scheduleFit()
+    void document.fonts?.ready.then(scheduleFit)
+    return () => {
+      active = false
+      window.cancelAnimationFrame(frame)
+      observer.disconnect()
+    }
+  }, [title])
+  return <strong ref={ref}>{title}</strong>
+}
+
 function CraftSpine({ document }: { document: ArtworkDocument }): React.JSX.Element {
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
@@ -76,6 +111,7 @@ const AlbumSpine = memo(function AlbumSpine({ album, index, onSelect }: AlbumSpi
   const explicitInk = album.appearance?.paperColor
   const labelColor = album.appearance?.secondaryColor ?? album.palette[1]
   const caseColor = album.appearance?.primaryColor ?? album.palette[0]
+  const titleSize = spineTitleSize(album.title)
   const style = {
     '--spine-a': caseColor,
     '--spine-b': labelColor,
@@ -85,7 +121,9 @@ const AlbumSpine = memo(function AlbumSpine({ album, index, onSelect }: AlbumSpi
     '--spine-delay': `${Math.min(index, 20) * 38}ms`,
     '--spine-image': album.appearance?.imageMode === 'none' ? 'none' : (album.appearance?.customImageUrl ?? album.artworkUrl) ? `url("${album.appearance?.customImageUrl ?? album.artworkUrl}")` : 'none',
     '--spine-wear': album.appearance?.wear ?? 0,
-    '--spine-title-size': `${spineTitleSize(album.title)}px`
+    '--spine-title-size': `${titleSize}px`,
+    '--spine-title-fluid': `${(titleSize / 15).toFixed(3)}vw`,
+    '--spine-title-max': `${(titleSize * 1.34).toFixed(2)}px`
   } as CSSProperties
   const missingCount = album.tracks.filter((track) => !track.available).length
 
@@ -95,7 +133,7 @@ const AlbumSpine = memo(function AlbumSpine({ album, index, onSelect }: AlbumSpi
       {album.appearance?.craft?.layers.length ? <CraftSpine document={album.appearance.craft} /> : null}
       <span className="spine-label" title={`${album.title} — ${album.artist}`}>
         <span className="spine-catalog">{album.catalog}</span>
-        <strong>{album.title}</strong>
+        <SpineTitle title={album.title} />
         <span>{album.artist}{album.edition ? ` · ${album.edition}` : ''}</span>
       </span>
       <span className="spine-meta">
