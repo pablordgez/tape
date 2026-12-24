@@ -67,7 +67,7 @@ export class Walkman {
       const e = new Quaternion(), a = new Vector3()
       this.turn = { x: -0.18, y: -0.12 }
       this.body.chase((p, q) => {
-        this.rig.hand(p, 0.62, -0.05, 3.55)
+        this.rig.hand(p, 0.22, 0.02, 3.6)
         q.copy(this.rig.quaternion).multiply(e.setFromAxisAngle(a.set(0, 1, 0), this.turn.x)).multiply(e.setFromAxisAngle(a.set(1, 0, 0), this.turn.y))
       })
     } else void this.body.to(REST.p, REST.q)

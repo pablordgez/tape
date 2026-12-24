@@ -5,6 +5,12 @@ import { CameraRig } from './camera'
 import { Behind } from './behind'
 import type { Lighting } from './lighting'
 
+/** Diafragma: se aplica en lineal, antes del mapeo de tonos. */
+class ExposureEffect extends Effect {
+  constructor() { super('Exposure', 'uniform float uE; void mainImage(const in vec4 i, const in vec2 uv, out vec4 o){ o = vec4(i.rgb*uE, i.a); }', { uniforms: new Map<string, Uniform>([['uE', new Uniform(1)]]) }) }
+  set value(v: number) { this.uniforms.get('uE')!.value = v }
+}
+
 /** Acabado de copia fotográfica: viraje cálido, halo, viñeta y grano vivo. */
 class FilmEffect extends Effect {
   constructor() {
@@ -24,7 +30,7 @@ class FilmEffect extends Effect {
         float g = hash(uv*resolution + fract(uT)*917.) + hash(uv*resolution*.5 + fract(uT*1.3)*431.) - 1.;
         c = pow(max(pow(max(c,0.), vec3(.4545)) + g*grain*(.55+.45*(1.-l)), 0.), vec3(2.2));
         o = vec4(c, i.a);
-      }`, { blendFunction: BlendFunction.NORMAL, uniforms: new Map<string, Uniform>([['grain', new Uniform(0.016)], ['vig', new Uniform(0.55)], ['uSat', new Uniform(1.24)], ['uT', new Uniform(0)]]) })
+      }`, { blendFunction: BlendFunction.NORMAL, uniforms: new Map<string, Uniform>([['grain', new Uniform(0.016)], ['vig', new Uniform(0.55)], ['uSat', new Uniform(1.14)], ['uT', new Uniform(0)]]) })
   }
   update(_r: unknown, _b: unknown, dt?: number) { const u = this.uniforms.get('uT')!; u.value = (u.value + (dt ?? 0)) % 10 }
 }
@@ -41,6 +47,7 @@ export class Stage {
   private dofPass: EffectPass
   private bloom: BloomEffect
   readonly film = new FilmEffect()
+  private exposure = new ExposureEffect()
   private cube = new WebGLCubeRenderTarget(256, { type: HalfFloatType, generateMipmaps: false })
   private cubeCam = new CubeCamera(0.2, 80, this.cube)
   private pmrem: PMREMGenerator
@@ -72,7 +79,7 @@ export class Stage {
     this.dofPass = new EffectPass(cam, this.dof)
     this.composer.addPass(this.dofPass)
     this.bloom = new BloomEffect({ intensity: 0.75, luminanceThreshold: 0.95, luminanceSmoothing: 0.35, mipmapBlur: true, radius: 0.72 })
-    this.composer.addPass(new EffectPass(cam, this.bloom, new ToneMappingEffect({ mode: ToneMappingMode.AGX }), this.film))
+    this.composer.addPass(new EffectPass(cam, this.bloom, this.exposure, new ToneMappingEffect({ mode: ToneMappingMode.AGX }), this.film))
     this.behind = new Behind(light)
     this.scene.add(light.group, this.behind.group)
   }
@@ -119,6 +126,8 @@ export class Stage {
   render(dt: number, t: number) {
     this.rig.update(dt, t, this.width / this.height)
     this.refreshEnv(dt)
+    this.exposure.value = this.rig.exposure.value
+    this.bloom.luminanceMaterial.threshold = 0.95 / this.rig.exposure.value
     const b = this.rig.blur.value
     this.dofPass.enabled = b > 0.02 && this.quality !== 'low'
     if (this.dofPass.enabled) {

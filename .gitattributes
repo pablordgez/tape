@@ -3,3 +3,6 @@
 *.webp binary
 *.jpg binary
 *.opus binary
+*.wav binary
+*.m4a binary
+*.aiff binary

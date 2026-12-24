@@ -202,7 +202,7 @@ export class Hifi {
     for (const [id, k] of this.keys) {
       if (!this.pressed.has(id)) k.s.target = this.latched(id[0] as Well, id.slice(1)) ? 0.72 : 0
       else k.s.target = 1
-      k.obj.position.z = k.z - Math.max(-0.05, k.s.step(dt)) * 0.075
+      k.obj.position.z = k.z - Math.max(-0.05, k.s.step(dt)) * 0.095
     }
     const lv: Record<string, number> = { type: { 1: -1, 2: 0, 4: 1 }[s.tapeType], rev: { one: -1, both: 0, loop: 1 }[s.reverse], mon: s.tapeSound ? 1 : -1, dub: this.fast ? 1 : -1 }
     for (const [n, l] of this.levers) { l.s.target = lv[n]; l.obj.position.x = l.x + l.s.step(dt) * 0.063 }

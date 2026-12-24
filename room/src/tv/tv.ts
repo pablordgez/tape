@@ -1,5 +1,5 @@
 /** La tele: seis canales que dibujan la música, vistos por un tubo de rayos catódicos. */
-import { AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, Color, DataTexture, DynamicDrawUsage, FloatType, GLSL3, HalfFloatType, LineSegments, LinearFilter, Mesh, MeshPhysicalMaterial, Object3D, OrthographicCamera, PlaneGeometry, RedFormat, RepeatWrapping, Scene, ShaderMaterial, UnsignedByteType, Vector2, WebGLRenderTarget, WebGLRenderer } from 'three'
+import { AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, Color, DataTexture, DynamicDrawUsage, FloatType, GLSL3, HalfFloatType, LineSegments, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshPhysicalMaterial, Object3D, OrthographicCamera, PlaneGeometry, RedFormat, RepeatWrapping, Scene, ShaderMaterial, UnsignedByteType, Vector2, WebGLRenderTarget, WebGLRenderer } from 'three'
 import type { Settings } from '@shared/types'
 import type { Engine } from '../audio/engine'
 import { Spring, clamp } from '../core/motion'
@@ -41,23 +41,23 @@ const FRAG: Record<string, string> = {
       vec2 v=q/vec2(res.x/res.y,1.)+.5;
       vec3 c=texture(prev,v).rgb;
       c=mix(c,c.gbr,.012+.01*high);
-      c*=mix(.972,.955,calm);
+      c*=mix(.955,.94,calm); c=max(c-.0025,0.);
       float a=atan(p.y,p.x), r=length(p);
       float w=texture(wave,vec2(fract(a/6.2831+.5),.25)).r, w2=texture(wave,vec2(fract(a/6.2831+.5),.75)).r;
       float R=.17+.10*bass, d=abs(r-R-w*.20*gain), d2=abs(r-R*1.9-w2*.16*gain);
       vec3 ink=hsv(t*.027+a*.05+hueShift,.72,1.);
-      c+=ink*.0042/(d+.0045)*(.35+mid)*.42; c+=hsv(t*.027+.45+hueShift,.8,1.)*.0025/(d2+.005)*(.2+high)*.42;
-      float f=texture(spec,vec2(abs(p.x)*.7,.5)).r; c+=hsv(hueShift+.6+p.x*.3,.8,1.)*smoothstep(.012,.0,abs(abs(p.y)-.46+f*.12))*f*.35;
-      c+=ink*beat*.05*(1.-calm)*smoothstep(.5,.0,r);
-      o=vec4(min(c,vec3(2.2)),1.);
+      c+=ink*smoothstep(.013,.0,d)*(.10+mid*.55)*.55; c+=hsv(t*.027+.45+hueShift,.8,1.)*smoothstep(.010,.0,d2)*(.06+high*.6)*.55;
+      float f=texture(spec,vec2(abs(p.x)*.7,.5)).r; c+=hsv(hueShift+.6+p.x*.3,.8,1.)*smoothstep(.010,.0,abs(abs(p.y)-.46+f*.12))*f*.22;
+      c+=ink*beat*.03*(1.-calm)*smoothstep(.5,.0,r);
+      o=vec4(min(c,vec3(1.15)),1.);
     }`,
   spectrum: `void main(){
-      float n=40., x=(u.x-.05)/.9, i=floor(x*n), fx=fract(x*n); vec3 c=vec3(.012,.014,.03)*(1.+.4*u.y);
+      float n=40., x=(u.x-.05)/.9, i=floor(x*n), fx=fract(x*n); vec3 c=vec3(.003,.004,.010)*(1.+.4*u.y);
       if(x>0.&&x<1.){
         float v=texture(spec,vec2((i+.5)/n,.25)).r, pk=texture(spec,vec2((i+.5)/n,.75)).r;
         float y=(u.y-.12)/.76, seg=floor(y*26.)/26.; float cell=step(.10,fx)*step(fx,.90)*step(.22,fract(y*26.))*step(0.,y)*step(y,1.);
         vec3 k=mix(mix(vec3(.10,.95,.75),vec3(1.,.82,.25),smoothstep(.35,.7,seg)),vec3(1.,.22,.16),smoothstep(.72,.92,seg));
-        c+=k*cell*(step(seg,v-.02)*1.05+.035); c+=k*1.3*cell*step(abs(seg-floor(pk*26.)/26.),.001)*step(.03,pk);
+        c+=k*cell*(step(seg,v-.02)*1.05+.014); c+=k*1.3*cell*step(abs(seg-floor(pk*26.)/26.),.001)*step(.03,pk);
         float yr=(.12-u.y)/.12; if(yr>0.&&yr<1.) c+=k*.13*step(yr*.5,v)*step(.10,fx)*step(fx,.90)*(1.-yr);
       }
       o=vec4(c,1.); }`,
@@ -78,9 +78,9 @@ const FRAG: Record<string, string> = {
         c=mix(c,vec3(.05,.03,.02),smoothstep(.0055,.003,s)*step(0.,l)*step(l,.61)); c=mix(c,vec3(.06,.05,.05),smoothstep(.085,.08,r));
         return 1.; }
       void main(){ vec2 p=(u-.5)*vec2(res.x/res.y,1.); vec3 c=vec3(.02,.018,.016); vec2 q=vec2(abs(p.x)-.333,p.y+.02); vec2 b=abs(q)-vec2(.305,.36); float m=smoothstep(.004,.0,length(max(b,0.))-.02);
-        vec3 f; dial(vec2(p.x-(p.x>0.?.333:-.333),p.y+.02)*1.05,p.x>0.?levelR:level,f); c=mix(c,f*(.78+.22*smoothstep(-.5,.2,p.y)),m); o=vec4(c,1.); }`,
+        vec3 f; dial(vec2(p.x-(p.x>0.?.333:-.333),p.y+.02)*1.05,p.x>0.?levelR:level,f); c=mix(c,f*f*(.30+.16*smoothstep(-.5,.2,p.y)),m); o=vec4(c,1.); }`,
   // pantalla azul de vídeo cuando no suena nada
-  idle: `void main(){ vec3 c=vec3(.02,.05,.42)*(1.+.05*sin(u.y*8.+t*.6)); o=vec4(c,1.); }`
+  idle: `void main(){ vec3 c=vec3(.008,.022,.24)*(1.+.05*sin(u.y*8.+t*.6)); o=vec4(c,1.); }`
 }
 
 /** Mezcla final: canal, nieve al cambiar y rótulos. */
@@ -127,6 +127,7 @@ export class Television {
     const rt = (w: number, h: number, type: typeof HalfFloatType | typeof UnsignedByteType = HalfFloatType) => new WebGLRenderTarget(w, h, { type, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false })
     this.rt = [rt(W, H), rt(W, H)]
     this.final = rt(W, H)
+    this.final.texture.generateMipmaps = true; this.final.texture.minFilter = LinearMipmapLinearFilter; this.final.texture.anisotropy = 4
     this.tiny = rt(8, 8, UnsignedByteType)
     const data = (w: number, h: number) => { const t = new DataTexture(new Float32Array(w * h), w, h, RedFormat, FloatType); t.minFilter = t.magFilter = LinearFilter; t.needsUpdate = true; return t }
     this.wave = data(N, 2); this.spec = data(BINS, 2)
@@ -155,7 +156,7 @@ export class Television {
     this.beamScene.add(this.beam)
 
     const mesh = room.mesh('tv_screen')
-    this.screen = new MeshPhysicalMaterial({ color: 0x0a0c0c, roughness: 0.16, clearcoat: 1, clearcoatRoughness: 0.03, emissive: 0xffffff, emissiveMap: this.final.texture, emissiveIntensity: 2.5, envMapIntensity: 0.42 })
+    this.screen = new MeshPhysicalMaterial({ color: 0x0a0c0c, roughness: 0.16, clearcoat: 1, clearcoatRoughness: 0.03, emissive: 0xffffff, emissiveMap: this.final.texture, emissiveIntensity: 2.1, envMapIntensity: 0.26 })
     const cu = { uT: this.u.t, uP: { value: 0 }, uClose: { value: 0 } }
     this.closeU = cu.uClose; this.powerU = cu.uP
     this.screen.onBeforeCompile = (s) => {
@@ -218,6 +219,8 @@ export class Television {
     for (let i = 0; i < N; i++) { const win = Math.sin((i / (N - 1)) * Math.PI) ** 0.25; w[i] = this.L[i * 2 + 900] * win; w[N + i] = this.R[i * 2 + 900] * win }
     this.wave.needsUpdate = true
     e.left.getFloatFrequencyData(this.F); e.right.getFloatFrequencyData(this.F2)
+    // el silencio digital llega como -Infinity y contaminaría todo con NaN
+    for (let i = 0; i < 2048; i++) { if (!(this.F[i] > -160)) this.F[i] = -160; if (!(this.F2[i] > -160)) this.F2[i] = -160 }
     const sr = e.ctx.sampleRate, s = this.spec.image.data as unknown as Float32Array, f = this.fall.image.data as unknown as Uint8Array, row = Math.floor(u.head.value * 512) % 512
     let b = 0, m = 0, h = 0
     for (let i = 0; i < BINS; i++) {
@@ -293,7 +296,7 @@ export class Television {
       const m = this.beam.material as ShaderMaterial
       m.uniforms.c.value.setHSL((ch === 'vector' ? 0.52 : 0.37) + this.hue, 0.95, 0.5)
       gl.setRenderTarget(a)
-      for (const [x, y] of [[0, 0], [1 / W, 0], [0, 1.4 / H], [1 / W, 1.4 / H]]) { m.uniforms.off.value.set(x * 1.4, y); gl.render(this.beamScene, this.cam) }
+      for (const [x, y] of [[0, 0], [1 / W, 0], [0, 1.4 / H], [1 / W, 1.4 / H], [0, 2.8 / H], [2 / W, 0]]) { m.uniforms.off.value.set(x * 1.4, y); gl.render(this.beamScene, this.cam) }
     } else if (ch === 'trip') {
       this.presetT += d
       const len = calm ? 34 : 20, k = this.presetT / len
@@ -334,8 +337,8 @@ export class Television {
     const { g, tex } = this.osd
     g.clearRect(0, 0, 960, 720)
     const w = (s: string, x: number, y: number, z: number, c = '#c9ffd0', al: CanvasTextAlign = 'left') => { (g as any).fontStretch = 'normal'; g.font = `800 ${z}px ${FONTS.archivo.css}`; g.textAlign = al; g.lineWidth = z * 0.16; g.lineJoin = 'round'; g.strokeStyle = 'rgba(0,0,0,.75)'; g.strokeText(s, x, y); g.fillStyle = c; g.fillText(s, x, y) }
-    if (show) { w(`CH ${this.channel + 1}`, 900, 100, 70, '#b9ffbf', 'right'); w(this.t('viz.' + CHANNELS[this.channel]).toUpperCase(), 900, 154, 38, '#b9ffbf', 'right') }
-    if (!live) {
+    if (show) { w(`CH ${this.channel + 1}`, 62, 104, 70, '#b9ffbf'); w(this.t('viz.' + CHANNELS[this.channel]).toUpperCase(), 64, 158, 38, '#b9ffbf') }
+    if (!live && !show) {
       const blink = Math.floor(this.u.t.value * 1.5) % 2
       w(p.motion === 'ff' ? 'FF ▶▶' : p.motion === 'rew' ? 'REW ◀◀' : p.motion === 'pause' ? 'PAUSE ❚❚' : 'STOP ■', 62, 104, 58, '#f4f4f4')
       if (tape) { w(tape.title.slice(0, 30), 62, 600, 50, '#f4f4f4'); w(tape.artist.slice(0, 36), 62, 652, 36, '#dfe6ff') } else if (blink) w(this.t('viz.notape'), 480, 380, 52, '#f4f4f4', 'center')

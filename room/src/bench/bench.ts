@@ -18,10 +18,10 @@ export interface Kit { tool: Tool; color: string; size: number; sheet: string; d
 const CARD_AT = new Vector3(10.35, 0.034, 0.42), REEL_AT = new Vector3(11.62, 0.088, 0.34), BOX_AT = new Vector3(8.95, 0.1, 0.55)
 const FLAT = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -Math.PI / 2)
 const FOCUS: Record<Surface | 'all', View> = {
-  all: { ...VIEWS.bench, pos: [10.55, 4.1, 3.3], to: [10.55, 0, 0.38], fov: 35, sway: 0.12, blur: 0.12, fit: 4.9 },
-  card: { pos: [CARD_AT.x + 0.16, 2.42, CARD_AT.z + 0.62], to: [CARD_AT.x + 0.16, 0, CARD_AT.z + 0.16], fov: 34, sway: 0.03, blur: 0.1, fit: 1.9 },
-  labelA: { pos: [REEL_AT.x, 1.75, REEL_AT.z + 0.4], to: [REEL_AT.x, 0, REEL_AT.z + 0.08], fov: 34, sway: 0.03, blur: 0.1, fit: 1.5 },
-  labelB: { pos: [REEL_AT.x, 1.75, REEL_AT.z + 0.4], to: [REEL_AT.x, 0, REEL_AT.z + 0.08], fov: 34, sway: 0.03, blur: 0.1, fit: 1.5 }
+  all: { ...VIEWS.bench, pos: [10.55, 4.1, 3.3], to: [10.55, 0, 0.38], fov: 35, sway: 0.12, blur: 0.12, fit: 4.9, exposure: 0.5 },
+  card: { pos: [CARD_AT.x + 0.16, 2.42, CARD_AT.z + 0.62], to: [CARD_AT.x + 0.16, 0, CARD_AT.z + 0.16], fov: 34, sway: 0.03, blur: 0.1, fit: 1.9, exposure: 0.46 },
+  labelA: { pos: [REEL_AT.x, 1.75, REEL_AT.z + 0.4], to: [REEL_AT.x, 0, REEL_AT.z + 0.08], fov: 34, sway: 0.03, blur: 0.1, fit: 1.5, exposure: 0.46 },
+  labelB: { pos: [REEL_AT.x, 1.75, REEL_AT.z + 0.4], to: [REEL_AT.x, 0, REEL_AT.z + 0.08], fov: 34, sway: 0.03, blur: 0.1, fit: 1.5, exposure: 0.46 }
 }
 
 /** Carátula desplegable: tres paños con sus dobleces. */
@@ -183,6 +183,7 @@ export class Bench {
     const sheet = this.sheet
     this.sheet = null
     sheet.fold.target = 1; h.foley.play('paper')
+    if (h.place.value === 'bench') h.stage.rig.go(VIEWS.bench)
     i.run++
     i.obj.open = true
     i.boxAt = 'hand'
@@ -314,7 +315,7 @@ export class Bench {
       if (!L.base) {
         // copia de la hoja sin la pieza, para moverla sin repintar todo
         const all = this.look, rest = { ...all, pieces: { ...all.pieces, [at.s]: (all.pieces[at.s] ?? []).filter((q) => q.id !== p.id) } }
-        void this.item!.obj.restyle(rest, at.s)
+        this.item!.obj.preview(rest, at.s)
         const [c, g] = canvas(sheet.g.canvas.width, sheet.g.canvas.height)
         g.drawImage(sheet.g.canvas, 0, 0)
         L.base = c

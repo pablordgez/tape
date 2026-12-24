@@ -123,7 +123,7 @@ export class Lighting {
     const tilt = Math.round(bl * 20) / 20
     if (tilt !== this.lastTilt) { this.lastTilt = tilt; this.cookie.draw(tilt) }
 
-    const lampC = new Color(1, 0.62, 0.32), rackC = new Color(1, 0.76, 0.46), ambC = new Color(1, 0.80, 0.60)
+    const lampC = new Color(1, 0.74, 0.47), rackC = new Color(1, 0.76, 0.46), ambC = new Color(1, 0.80, 0.60)
     const LAMP = 215 * lamp * quiet, SUN = 2700 * d.ui * quiet
     this.spot.color.copy(lampC); this.spot.intensity = LAMP
     this.sun.color.copy(d.sun); this.sun.intensity = SUN

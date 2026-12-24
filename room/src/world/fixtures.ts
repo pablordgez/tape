@@ -46,8 +46,8 @@ export class Fixtures {
 
     // bombilla y tubo del aplique: lo único que de verdad brilla
     this.bulb = new MeshBasicMaterial({ color: 0 })
-    const b = new Mesh(new SphereGeometry(0.3, 24, 16), this.bulb)
-    b.position.set(12.5, 6.62, -0.45)
+    const b = new Mesh(new SphereGeometry(0.27, 24, 16), this.bulb)
+    b.position.set(12.68, 6.7, -0.45)
     this.strip = new MeshBasicMaterial({ color: 0 })
     const st = new Mesh(new BoxGeometry(4.3, 0.02, 0.1), this.strip)
     st.position.set(-2.6, 8.79, -1.35)

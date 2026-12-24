@@ -13,6 +13,8 @@ export interface View {
   blur?: number
   /** Anchura mínima (en unidades) que debe caber en el plano de `to`, para ventanas estrechas. */
   fit?: number
+  /** Exposición: bajo el flexo hay que cerrar el diafragma. */
+  exposure?: number
 }
 
 /** Cámara al hombro: viaja entre vistas con muelles, se aparta en los trayectos largos y respira un poco. */
@@ -23,6 +25,7 @@ export class CameraRig {
   private fov = new Spring(35, 0.7, 1)
   readonly focus = new Spring(15, 1.1, 1)
   readonly blur = new Spring(0, 1.2, 1)
+  readonly exposure = new Spring(1, 0.8, 1)
   private pull = new Spring(0, 0.9, 1)
   /** Descentra la imagen (en medias pantallas) para dejar sitio a un panel. */
   readonly shift = new Spring(0, 1.1, 1)
@@ -44,9 +47,10 @@ export class CameraRig {
     this.fov.target = v.fov
     this.focus.target = v.focus ?? this.pos.target.distanceTo(this.to.target)
     this.blur.target = v.blur ?? 0
+    this.exposure.target = v.exposure ?? 1
     if (instant || this.reduced) {
       this.pos.set(this.pos.target.clone()); this.to.set(this.to.target.clone()); this.fov.set(v.fov)
-      this.focus.set(this.focus.target); this.blur.set(this.blur.target)
+      this.focus.set(this.focus.target); this.blur.set(this.blur.target); this.exposure.set(this.exposure.target)
     } else {
       // en trayectos largos, retrocede un paso para que se lea la habitación
       this.pull.kick(clamp((from.distanceTo(this.to.target) - 4) / 8) * 11)
@@ -62,7 +66,7 @@ export class CameraRig {
     const c = this.camera, d = dt * this.speed
     this.focus.target = this.near?.dist ?? this.view.focus ?? this.pos.target.distanceTo(this.to.target)
     this.blur.target = this.near?.blur ?? this.view.blur ?? 0
-    this.pos.step(d); this.to.step(d); this.fov.step(d); this.focus.step(d); this.blur.step(d); this.pull.step(d)
+    this.pos.step(d); this.to.step(d); this.fov.step(d); this.focus.step(d); this.blur.step(d); this.exposure.step(d); this.pull.step(d)
     const k = damp(4, dt)
     this.mouse.sx += (this.mouse.x - this.mouse.sx) * k
     this.mouse.sy += (this.mouse.y - this.mouse.sy) * k

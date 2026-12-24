@@ -29,7 +29,7 @@ export const STICKERS: Record<string, Sticker> = {
   loud: { w: 28, h: 12, shape: rrect(27, 11, 2), paint: (g) => { rrect(27, 11, 2)(g); g.fillStyle = '#ffd23f'; g.fill(); g.fillStyle = '#141210'; txt(g, 'wide', 'PLAY LOUD', 3.6, 1.35); g.fillRect(-12, 3, 24, 0.7); g.fillRect(-12, -3.8, 24, 0.7) } },
   love: { w: 26, h: 12, shape: rrect(25, 11, 5.5), paint: (g) => { rrect(25, 11, 5.5)(g); g.fillStyle = '#f7a1b5'; g.fill(); g.fillStyle = '#8c1c3a'; txt(g, 'shrikhand', 'para ti', 5.6, 1.9) } },
   summer: { w: 24, h: 24, shape: star(16, 11.5, 10), paint: (g) => { star(16, 11.5, 10)(g); g.fillStyle = '#f46036'; g.fill(); g.fillStyle = '#fff3d6'; txt(g, 'righteous', 'VERANO', 4, -0.6); txt(g, 'righteous', "'89", 6, 5.4) } },
-  noerase: { w: 30, h: 11, shape: rrect(29, 10, 1), paint: (g) => { rrect(29, 10, 1)(g); g.fillStyle = '#d7263d'; g.fill(); g.fillStyle = '#fff'; txt(g, 'narrow', 'NO GRABAR ENCIMA', 3.7, 1.3) } }
+  noerase: { w: 30, h: 11, shape: rrect(29, 10, 1), paint: (g) => { rrect(29, 10, 1)(g); g.fillStyle = '#d7263d'; g.fill(); g.fillStyle = '#fff'; txt(g, 'bebas', 'NO GRABAR ENCIMA', 4.4, 1.6) } }
 }
 export const STICKER_IDS = Object.keys(STICKERS)
 export const DYMO = ['#1b1b1d', '#b3261e', '#1f5fa8', '#2e7d4f', '#e0a100', '#c65a9c']

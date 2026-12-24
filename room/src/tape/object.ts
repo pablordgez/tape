@@ -1,5 +1,5 @@
 /** La cinta como objeto: caja con bisagra, carátula plegada, casete con carretes que enrollan de verdad. */
-import { BufferAttribute, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DoubleSide, Group, Material, Matrix4, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Object3D, Quaternion, Vector3, BoxGeometry, SRGBColorSpace } from 'three'
+import { BufferAttribute, BufferGeometry, CanvasTexture, Color, Group, LatheGeometry, Material, Matrix4, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Object3D, Quaternion, Vector2, Vector3, BoxGeometry, SRGBColorSpace } from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import type { Look, ShellStyle, Surface } from '@shared/types'
 import { Spring } from '../core/motion'
@@ -38,7 +38,8 @@ const GEO = {
   flap: plane([X0 + 0.16, -Y, ZB, X0, -Y, ZB, X0, Y, ZB, X0 + 0.16, Y, ZB], [0, 0, U(16), 0, U(16), 1, 0, 1]),
   inFront: plane([X1, -Y, ZF - 0.001, X0, -Y, ZF - 0.001, X0, Y, ZF - 0.001, X1, Y, ZF - 0.001], [0, 0, U(65), 0, U(65), 1, 0, 1]),
   inSpine: plane([X0 + 0.001, -Y, ZF, X0 + 0.001, -Y, ZB, X0 + 0.001, Y, ZB, X0 + 0.001, Y, ZF], [U(70), 0, U(80), 0, U(80), 0.02, U(70), 0.02]),
-  pack: new CylinderGeometry(1, 1, 0.037, 72, 1),
+  // anillo: por el centro del eje se tiene que ver a través
+  pack: new LatheGeometry([[0.42, -0.0185], [1, -0.0185], [1, 0.0185], [0.42, 0.0185], [0.42, -0.0185]].map(([x, y]) => new Vector2(x, y)), 72),
   strand: new BoxGeometry(1, 0.0016, 0.038)
 }
 GEO.pack.rotateX(Math.PI / 2)
@@ -49,8 +50,9 @@ const packMat = (() => {
     if (m) return m
     const [c, g] = canvas(512, 512)
     g.fillStyle = '#777'; g.fillRect(0, 0, 512, 512)
-    for (let r = 20; r < 256; r += 0.8) { g.strokeStyle = `rgba(${Math.random() > 0.5 ? '255,255,255' : '0,0,0'},${Math.random() * 0.16})`; g.lineWidth = 0.9; g.beginPath(); g.arc(256, 256, r, 0, 7); g.stroke() }
-    m = new MeshPhysicalMaterial({ color: 0x35211a, roughness: 0.55, metalness: 0.35, roughnessMap: new CanvasTexture(c), clearcoat: 0.25, clearcoatRoughness: 0.4 })
+    // el torno reparte v a lo largo del radio: vetas finas = vueltas de cinta
+    for (let y = 0; y < 512; y++) { g.fillStyle = `rgba(${Math.random() > 0.5 ? '255,255,255' : '0,0,0'},${Math.random() * 0.2})`; g.fillRect(0, y, 512, 1) }
+    m = new MeshPhysicalMaterial({ color: 0x3d2217, roughness: 0.85, metalness: 0.1, roughnessMap: new CanvasTexture(c), envMapIntensity: 0.55 })
     return m
   }
 })()
@@ -62,8 +64,7 @@ export function shellMaterial(style: ShellStyle, main: string) {
   if (style === 'color') return solid(c)
   if (style === 'metal') return solid(0xb9b6ae, { metalness: 0.85, roughness: 0.5, bumpScale: 0.05 })
   if (style === 'smoke' || style === 'clear' || style === 'glitter') {
-    const m = clearPlastic({ color: style === 'smoke' ? 0x15130f : style === 'clear' ? 0xe4ecea : c.getHex(), opacity: style === 'smoke' ? 0.66 : style === 'clear' ? 0.2 : 0.5, roughness: 0.16 })
-    m.side = DoubleSide
+    const m = clearPlastic({ color: style === 'smoke' ? 0x15130f : style === 'clear' ? 0xe4ecea : c.getHex(), opacity: style === 'smoke' ? 0.62 : style === 'clear' ? 0.09 : 0.42, roughness: 0.16 })
     m.depthWrite = true
     if (style === 'glitter') { m.metalness = 0.35; m.bumpMap = plasticGrain(); m.bumpScale = 2.4 }
     return m
@@ -166,6 +167,8 @@ export class TapeObject {
     if (dress) this.dress()
     if (only && this.print) { this.print.look = look; this.paint(only) } else await this.repaint()
   }
+  /** Pinta un aspecto sin adoptarlo: para mover piezas en vivo. */
+  preview(look: Look, s: Surface) { if (!this.print) return; this.print.look = look; this.paint(s); this.print.look = this.look }
   async retape(tape: Tape) { this.tape = tape; await this.repaint() }
 
   async repaint() {

@@ -98,7 +98,7 @@ export class Hud {
     const { house, player, lib } = this, place = house.place.value, i = house.hand, s = lib.settings.value
     const bench = place === 'bench' && !!house.bench?.active
     this.root.dataset.place = place
-    this.root.classList.toggle('busy', !!i && !bench)
+    this.root.classList.toggle('at-work', bench)
     const places: Place[] = ['room', 'shelf', 'deck', 'walkman', 'tv', 'bench']
     if (this.nav.dataset.k !== place + document.documentElement.lang) {
       this.nav.dataset.k = place + document.documentElement.lang
@@ -124,7 +124,7 @@ export class Hud {
       for (const id of place === 'walkman' ? (['W'] as const) : (['A', 'B'] as const)) {
         const bay = player.bays[id], it = house.inBay(id)
         if (!bay.tape || !it) continue
-        const tag = place === 'walkman' ? '' : ` ${id}`
+        const tag = place === 'walkman' || !(player.bays.A.tape && player.bays.B.tape) ? '' : ` · ${id}`
         if (bay.open) { A.push(b(t('act.out') + tag, '', () => void house.takeFrom(id), true)); A.push(b(t('act.shelfit') + tag, '', () => void house.putAway(it))) }
         else if (player.active === id) A.push(b(t('act.flip') + tag, 'F', () => void house.flip(id)))
       }

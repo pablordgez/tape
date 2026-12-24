@@ -8,7 +8,8 @@ import { compose, rng, wav } from './synth.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const out = join(root, '.work', 'musica'), tmp = join(root, '.work', 'tmp')
-rmSync(out, { recursive: true, force: true }); mkdirSync(out, { recursive: true }); mkdirSync(tmp, { recursive: true })
+const long = process.argv.includes('--largos')
+if (!long) rmSync(out, { recursive: true, force: true }); mkdirSync(out, { recursive: true }); mkdirSync(tmp, { recursive: true })
 
 const A = ['Los Días Raros', 'Marina Sol', 'Coastal Drive', 'Neón Interior', 'The Paper Lanterns', 'Autopista 7', 'Vera Quiroga', 'Slow Tides', 'Radio Prisma', 'Casa Abierta', 'Night Bus', 'Kosmonauta', 'Ana y el Eco', 'Velvet Parking', 'Domingo Club', 'Hiroshi Tanabe', 'Glass Harbour', 'Luz de Gas', 'Polar Bloom', 'Cinema Paradís', 'Mirador', 'The Lost Weekend', 'Estación Norte', 'Yuki & Los Trenes', 'Bossa Mecánica', 'Ghost Arcade', 'Trío Almendro', 'Nadia Ferrer', 'Saturno Beach', 'Modular Dreams']
 const T = ['Verano en Diferido', 'After the Rain', 'Mapas de Humo', 'Side Streets', 'La Hora Azul', 'Tangerine', 'Postales', 'Electric Garden', 'Cuarto Creciente', 'Last Train Home', 'Sal y Neón', 'Soft Machines', 'Interiores', 'Paper Moons', 'Lo Que Queda del Día', 'Highway Hypnosis', 'Azoteas', 'Midnight Swim', 'Señales de Vida', 'Analog Heart', 'Pequeñas Tormentas', 'Golden Hour', 'Bruma', 'Room 204', 'Primeras Veces', 'Static Bloom', 'Los Años Buenos', 'Moonlit Motel', 'Ruido Blanco', 'Endless Summer Tape', 'Frontera', 'Hologram', 'Aire Acondicionado', 'Wild Palms', 'Tarde de Domingo', 'Satellite Love', 'Mareas', 'City Lights, Volume One', 'Plástico', 'Dreams in Stereo']
@@ -45,7 +46,7 @@ const cover = (seed, artist, title) => page.evaluate(({ seed, artist, title }) =
 const ff = (args) => { const p = spawnSync('ffmpeg', ['-v', 'error', '-y', ...args]); if (p.status) throw new Error(p.stderr.toString()) }
 // cuatro lechos cortos que se reutilizan recortados, para que la biblioteca ocupe poco
 const beds = ['dusk', 'drive', 'lofi', 'drift'].map((s, i) => { const f = join(tmp, `bed${i}.wav`); writeFileSync(f, wav(compose(100 + i, s, 95))); return f })
-const full = process.argv.includes('--grande') ? 400 : 132
+const full = long ? 0 : process.argv.includes('--grande') ? 400 : 132
 const FMT = [['mp3', ['-c:a', 'libmp3lame', '-b:a', '64k']], ['flac', ['-c:a', 'flac', '-ar', '22050']], ['opus', ['-c:a', 'libopus', '-b:a', '48k']], ['m4a', ['-c:a', 'aac', '-b:a', '64k']], ['ogg', ['-c:a', 'libvorbis', '-q:a', '1']]]
 for (let i = 0; i < full; i++) {
   const r = rng(i + 1), artist = A[Math.floor(i * 0.41 + r() * 3) % A.length], title = T[(i * 7 + 3) % T.length] + (i >= T.length ? ['', ' II', ' (En Vivo)', ' Sessions', ', Vol. 2'][Math.floor(i / T.length) % 5] : '')
@@ -65,7 +66,7 @@ for (let i = 0; i < full; i++) {
   }
 }
 // discos de duración real para probar caras completas, cambio de cara y formatos menos corrientes
-for (const [i, [artist, title, ext, enc]] of [['Marina Sol', 'Larga Duración', 'mp3', ['-c:a', 'libmp3lame', '-b:a', '160k']], ['Hiroshi Tanabe', 'Shinjuku 3 a.m.', 'm4a', ['-c:a', 'alac']], ['Slow Tides', 'Pacific Standard Time', 'aiff', ['-c:a', 'pcm_s24be', '-write_id3v2', '1']]].entries()) {
+for (const [i, [artist, title, ext, enc]] of [['Marina Sol', 'Larga Duración', 'mp3', ['-c:a', 'libmp3lame', '-b:a', '160k']], ['Hiroshi Tanabe', 'Shinjuku 3AM', 'm4a', ['-c:a', 'alac']], ['Slow Tides', 'Pacific Standard Time', 'aiff', ['-c:a', 'pcm_s24be', '-write_id3v2', '1']]].entries()) {
   const dir = join(out, artist, title); mkdirSync(dir, { recursive: true })
   writeFileSync(join(dir, 'folder.jpg'), Buffer.from(await cover(900 + i * 4, artist, title), 'base64'))
   for (let t = 1; t <= (i ? 4 : 11); t++) {

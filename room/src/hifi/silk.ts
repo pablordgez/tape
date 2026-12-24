@@ -24,13 +24,13 @@ export function deckSilk(ink: () => string) {
     const c = ink()
     g.fillStyle = c; g.strokeStyle = c; g.textAlign = 'left'; g.textBaseline = 'alphabetic'
     type(g, 0.072, 850, 'extra-expanded'); g.fillText('TAPE', X(-2.0), Y(1.375))
-    type(g, 0.034, 550, 'normal'); g.fillText('TW-88  STEREO DOUBLE CASSETTE DECK', X(-1.69), Y(1.378))
-    g.textAlign = 'right'; type(g, 0.034, 550, 'normal'); g.fillText('AUTO REVERSE  ·  BLANK SKIP  ·  HIGH SPEED DUBBING', X(2.0), Y(1.378)); g.textAlign = 'center'
+    type(g, 0.042, 600, 'normal'); g.fillText('TW-88  STEREO DOUBLE CASSETTE DECK', X(-1.69), Y(1.378))
+    g.textAlign = 'right'; type(g, 0.042, 600, 'normal'); g.fillText('AUTO REVERSE  ·  BLANK SKIP  ·  HIGH SPEED DUBBING', X(2.0), Y(1.378)); g.textAlign = 'center'
     type(g, 0.05, 800, 'expanded'); g.fillText('A', X(-0.735), Y(1.27)); g.fillText('B', X(0.735), Y(1.27))
     type(g, 0.028, 600, 'normal'); g.fillText('PLAY', X(-0.735), Y(1.225)); g.fillText('REC', X(0.735), Y(1.225))
     const lever = (x: number, t: string, o: string[]) => {
-      type(g, 0.032, 700, 'normal'); g.fillText(t, X(x), Y(0.405))
-      type(g, 0.028, 550, 'normal'); o.forEach((s, i) => g.fillText(s, X(x + (o.length === 3 ? (i - 1) * 0.065 : (i - 0.5) * 0.13)), Y(0.212)))
+      type(g, 0.04, 750, 'normal'); g.fillText(t, X(x), Y(0.402))
+      type(g, 0.037, 650, 'normal'); o.forEach((s, i) => g.fillText(s, X(x + (o.length === 3 ? (i - 1) * 0.065 : (i - 0.5) * 0.13)), Y(0.212)))
       g.lineWidth = 0.004; g.beginPath(); g.moveTo(X(x - 0.1), Y(0.385)); g.lineTo(X(x + 0.1), Y(0.385)); g.stroke()
     }
     lever(-0.48, 'TAPE TYPE', ['I', 'II', 'IV'])
@@ -47,8 +47,8 @@ export function ampSilk(ink: () => string) {
     const c = ink()
     g.fillStyle = c; g.strokeStyle = c; g.textBaseline = 'alphabetic'; g.textAlign = 'left'
     type(g, 0.072, 850, 'extra-expanded'); g.fillText('TAPE', X(-1.95), Y(1.385))
-    type(g, 0.034, 550, 'normal'); g.fillText('SA-55  INTEGRATED STEREO AMPLIFIER', X(-1.64), Y(1.388))
-    g.textAlign = 'center'; type(g, 0.036, 700, 'normal')
+    type(g, 0.042, 600, 'normal'); g.fillText('SA-55  INTEGRATED STEREO AMPLIFIER', X(-1.64), Y(1.388))
+    g.textAlign = 'center'; type(g, 0.044, 750, 'normal')
     g.fillText('VOLUME', X(1.38), Y(0.235)); g.fillText('POWER', X(-1.78), Y(0.12)); g.fillText('PHONES', X(-1.28), Y(0.12))
     for (const [x, t] of [[-0.62, 'BASS'], [-0.12, 'TREBLE'], [0.38, 'BALANCE']] as const) {
       g.fillText(t, X(x), Y(0.072))

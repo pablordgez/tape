@@ -80,7 +80,7 @@ export class Library {
     if (!q.length) {
       let last = ''
       list.forEach((t, index) => {
-        const l = t.kind === 'mix' ? '✎' : s === 'year' ? (t.year ? String(Math.floor(t.year / 5) * 5) : '?') : s === 'added' ? '' : s === 'color' ? this.lookOf(t).colors[0] : (plain(name(t))[0] ?? '#').toUpperCase().replace(/[^A-Z]/, '#')
+        const l = t.kind === 'mix' ? 'MIX' : s === 'year' ? (t.year ? String(Math.floor(t.year / 5) * 5) : '?') : s === 'added' ? '' : s === 'color' ? this.lookOf(t).colors[0] : (plain(name(t))[0] ?? '#').toUpperCase().replace(/[^A-Z]/, '#')
         if (s === 'color' ? index % Math.max(1, Math.ceil(list.length / 22)) === 0 : l && l !== last) { marks.push({ label: l === '#' ? '0-9' : l, index }); last = l }
       })
     }

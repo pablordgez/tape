@@ -10,7 +10,7 @@ import type { Hifi } from './hifi/hifi'
 import type { DeckId, Player } from './hifi/player'
 import type { Walkman } from './hifi/walkman'
 import type { Shelf } from './shelf/shelf'
-import { sideSeconds, type Side, type Tape } from './tape/model'
+import { sideSeconds, used, type Side, type Tape } from './tape/model'
 import { IN_CASE, TapeObject } from './tape/object'
 import { t } from './ui/i18n'
 import type { Stage } from './world/stage'
@@ -343,7 +343,11 @@ export class House extends Emitter<{ toast: [string, ('info' | 'warn')?]; hand: 
     this.foley.play('tapeIn')
     this.player.flipped(bay)
     await ticker.wait(0.15)
-    if (playing) this.press(bay, 'play')
+    if (!playing) return
+    const b = this.player.bays[bay], end = used(b.tape!.sides[b.side])
+    this.press(bay, 'play')
+    // si cae en la zona sin grabar, rebobina sola hasta donde empieza la música
+    if (end && b.pos > end) { await ticker.wait(0.2); this.player.seek(0, true) }
   }
 
   /** Teclas del aparato, con las cortesías que tendría un equipo bien pensado. */

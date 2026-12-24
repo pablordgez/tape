@@ -30,6 +30,8 @@ export function line(g: G, id: string, s: string, x: number, y: number, max: num
   if (w > max) { z = Math.max(min, (size * max) / w); face(g, id, z, weight) }
   if (g.measureText(s).width > max + 0.05) { let n = s.length; while (n > 1 && g.measureText(s.slice(0, n).trimEnd() + '…').width > max) n--; s = s.slice(0, n).trimEnd() + '…' }
   g.fillText(s, x, y)
+  // el bolígrafo aprieta: la letra manuscrita necesita algo más de cuerpo que su contorno
+  if (id === 'pen' || id === 'neat') { g.strokeStyle = g.fillStyle; g.lineWidth = z * 0.022; g.strokeText(s, x, y) }
   return { size: z, width: Math.min(max, g.measureText(s).width) }
 }
 
@@ -341,7 +343,7 @@ export function label(g: G, p: Print, side: Side) {
   const letter = (x: number, y: number, bg: string, fg: string) => { g.fillStyle = bg; g.beginPath(); g.arc(x, y, 4.1, 0, 7); g.fill(); g.fillStyle = fg; face(g, 'wide', 5.4); g.textAlign = 'center'; g.fillText(S, x, y + 1.95); g.textAlign = 'left' }
   if (style === 'print') {
     // impreso directamente en el plástico: sin fondo, solo tinta
-    const dark = ['white', 'clear', 'metal'].includes(k.shell), c = dark ? '#16130f' : '#f1ead9'
+    const c = ['white', 'clear', 'metal'].includes(k.shell) ? '#16130f' : k.shell === 'color' || k.shell === 'glitter' ? ink(main, ['#f7f0df'], 3) : '#f1ead9'
     g.fillStyle = c
     line(g, f, t.title, 4, 8.6, W - 16, hand ? 9 : 6.4, 3)
     line(g, 'archivo', t.artist, 4, 13.6, W - 30, 3.4, 2.4, 600)
