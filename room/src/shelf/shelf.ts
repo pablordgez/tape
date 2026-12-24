@@ -140,7 +140,7 @@ export class Shelf {
     else {
       // recicla la que lleve fuera de la vista
       for (const [k, v] of this.layerOf) if (!this.slots.has(k)) { this.layerOf.delete(k); l = v; break }
-      l ??= 0
+      if (l === undefined) return -1
     }
     this.layerOf.set(id, l)
     this.blank(l)
@@ -150,7 +150,7 @@ export class Shelf {
   private blank(l: number) { this.tex.image.data!.fill(38, l * TW * TH * 4, (l + 1) * TW * TH * 4); this.tex.addLayerUpdate(l); this.tex.needsUpdate = true }
 
   /** Vuelve a imprimir lomos cambiados. */
-  refresh(id: string) { const l = this.layerOf.get(id); if (l !== undefined) this.queue.unshift({ id, layer: l }) }
+  refresh(id: string) { const l = this.layerOf.get(id); if (l !== undefined) this.queue.push({ id, layer: l }) }
   refreshAll() { for (const [id, layer] of this.layerOf) this.queue.push({ id, layer }) }
 
   private async paint(id: string, layer: number) {
@@ -226,7 +226,8 @@ export class Shelf {
 
     const c0 = Math.max(0, Math.floor(this.scroll / PITCH_X) - 1), c1 = Math.ceil((this.scroll + RACK.w) / PITCH_X) + 1
     const i0 = c0 * ROWS, i1 = Math.min(this.tapes.length, c1 * ROWS)
-    for (const s of this.slots.values()) s.seen = false
+    // antes de dar láminas nuevas, recupera las de quienes ya no se ven
+    for (const [id, s] of this.slots) { s.seen = false; if ((s.i < i0 || s.i >= i1) && s.x.settled) this.drop(id) }
     let born = 0
     for (let i = i0; i < i1; i++) {
       const id = this.tapes[i].id
@@ -237,7 +238,9 @@ export class Shelf {
         if (fresh) { this.fresh.delete(id); s.z.set(1.6); s.z.target = 0; s.z.freq = 1.6; s.delay = born++ * 0.025 }
         this.slots.set(id, s)
       }
-      s.layer = this.layerFor(id)
+      const layer = this.layerFor(id)
+      if (layer < 0) { this.slots.delete(id); continue }
+      s.layer = layer
       s.seen = true
     }
     const m = new Matrix4(), v = new Vector3(), one = new Vector3(1, 1, 1), col3 = new Color()
@@ -259,7 +262,10 @@ export class Shelf {
     this.bodies.instanceMatrix.needsUpdate = this.spines.instanceMatrix.needsUpdate = this.layerAttr.needsUpdate = true
     if (this.bodies.instanceColor) this.bodies.instanceColor.needsUpdate = true
     while (this.painting < 6 && this.queue.length) {
-      const { id, layer } = this.queue.shift()!
+      // primero lo último que apareció; lo que ya salió de la vista no se imprime
+      const { id, layer } = this.queue.pop()!
+      if (this.layerOf.get(id) !== layer) continue
+      if (!this.slots.has(id)) { this.layerOf.delete(id); this.free.push(layer); continue }
       this.painting++
       void this.paint(id, layer).finally(() => { this.painting-- })
     }

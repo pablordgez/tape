@@ -9,11 +9,12 @@
   "main": "./out/main/main.js",
   "packageManager": "pnpm@11.7.0",
   "scripts": {
-    "dev": "electron-vite dev",
+    "dev": "node tools/dev.mjs",
     "build": "tsc --noEmit && electron-vite build",
-    "preview": "electron-vite preview",
+    
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "e2e": "node tools/e2e.mjs",
     "assets:fetch": "node workshop/fetch-assets.mjs",
     "assets:build": "blender -b --factory-startup --python workshop/build.py -- tape room bake size=2048 spp=1024 && node workshop/pack.mjs",
     "package": "pnpm build && electron-builder --dir",

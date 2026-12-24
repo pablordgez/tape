@@ -40,14 +40,13 @@ export class Window {
   raise = 0.55
   private shown = -1
   private tilt = -1
-  rain = 0
 
   constructor(private light: Lighting) {
     this.sky = new ShaderMaterial({
-      uniforms: { mask: { value: cityMask() }, zenith: { value: new Color() }, horizon: { value: new Color() }, stars: { value: 0 }, city: { value: 0 }, t: { value: 0 }, rain: { value: 0 }, gain: { value: 1 } },
+      uniforms: { mask: { value: cityMask() }, zenith: { value: new Color() }, horizon: { value: new Color() }, stars: { value: 0 }, city: { value: 0 }, t: { value: 0 }, gain: { value: 1 } },
       vertexShader: 'varying vec2 vUv; varying vec3 vW; void main(){ vUv=uv; vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }',
       fragmentShader: /* glsl */ `
-        uniform sampler2D mask; uniform vec3 zenith, horizon; uniform float stars, city, t, rain, gain; varying vec2 vUv;
+        uniform sampler2D mask; uniform vec3 zenith, horizon; uniform float stars, city, t, gain; varying vec2 vUv;
         float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
         void main(){
           float y = vUv.y;
@@ -86,7 +85,7 @@ export class Window {
   update(dt: number, t: number) {
     const d = this.light.day, u = this.sky.uniforms
     u.zenith.value.copy(d.zenith); u.horizon.value.copy(d.horizon)
-    u.stars.value = d.stars; u.city.value = d.city; u.t.value = t; u.rain.value = this.rain
+    u.stars.value = d.stars; u.city.value = d.city; u.t.value = t
     u.gain.value = 0.55 + d.si * 0.55
     this.slatMat.emissive.copy(d.horizon).lerp(d.sky, 0.5)
     this.slatMat.emissiveIntensity = 0.10 * d.si + 0.004

@@ -12,8 +12,4 @@ workshop/__pycache__/
 /.agent_specs/
 /.test-*/
 /output/
-/build/icons/
-/build/release/
-/build/*.ico
-/build/*.icns
-/build/*.png
+/build/

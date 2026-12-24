@@ -93,11 +93,11 @@ export class Bench {
       const m = this.marker.clone(true), k = cap.clone(true), a = (i / 7) * 6.28, mat = new MeshStandardMaterial({ color: c, roughness: 0.45 })
       m.traverse((o) => { if (['marker_band', 'marker_end', 'marker_tip'].includes(o.name)) (o as Mesh).material = mat })
       k.traverse((o) => { if ((o as Mesh).isMesh) (o as Mesh).material = mat })
-      k.position.set(0, -0.02, 0); k.visible = true
+      m.position.set(0, 0, 0); k.position.set(0, -0.02, 0); k.visible = true
       const g = new Group(); g.add(m, k); m.visible = true
       // boca abajo dentro del bote, cada uno inclinado a su aire
-      g.position.set(8.45 + Math.cos(a) * 0.2, 0.12, -1.7 + Math.sin(a) * 0.2)
-      g.rotation.set(Math.sin(a) * 0.17, a, -Math.cos(a) * 0.17)
+      g.position.set(8.45 + Math.cos(a) * 0.15, 0.12, -1.7 + Math.sin(a) * 0.15)
+      g.rotation.set(Math.sin(a) * 0.1, a, -Math.cos(a) * 0.1)
       g.traverse((o) => { o.castShadow = true })
       g.userData.color = c
       house.stage.scene.add(g)

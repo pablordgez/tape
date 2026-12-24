@@ -1,6 +1,7 @@
 import './style.css'
 import { Engine } from './audio/engine'
 import { Bench } from './bench/bench'
+import { Body } from './core/body'
 import { Hands } from './core/hands'
 import { clamp, damp, ticker } from './core/motion'
 import { api, Library } from './data/library'
@@ -11,7 +12,7 @@ import { Walkman } from './hifi/walkman'
 import { House } from './house'
 import { Shelf } from './shelf/shelf'
 import { loadTapeModel } from './tape/object'
-import { Television } from './tv/tv'
+import { CHANNELS, Television } from './tv/tv'
 import { Craft } from './ui/craft'
 import { h } from './ui/dom'
 import { Hud } from './ui/hud'
@@ -19,6 +20,7 @@ import { plural, setLang, t } from './ui/i18n'
 import { keyboard } from './ui/keys'
 import { Manual } from './ui/manual'
 import { Mixer, pickLength } from './ui/mixer'
+import { Air } from './world/air'
 import { Fixtures } from './world/fixtures'
 import { Lighting } from './world/lighting'
 import { wallColor } from './world/materials'
@@ -36,7 +38,7 @@ async function boot() {
   setLang(cfg().lang)
 
   const lighting = new Lighting(light), canvasEl = document.querySelector<HTMLCanvasElement>('#room')!, ui = document.querySelector('#ui')!
-  const stage = new Stage(canvasEl, lighting), win = new Window(lighting), hands = new Hands(canvasEl, stage.rig.camera)
+  const stage = new Stage(canvasEl, lighting), win = new Window(lighting), air = new Air(lighting), hands = new Hands(canvasEl, stage.rig.camera)
   const engine = new Engine()
   await engine.start()
   const player = new Player(engine, cfg), shelf = new Shelf(model.case, t)
@@ -53,8 +55,8 @@ async function boot() {
       house.press(id, k)
     }
   })
-  const tv = new Television(room, engine, player, lighting, cfg), fixtures = new Fixtures(room, lighting, win, cfg)
-  stage.scene.add(room.root, win.group, shelf.group, walkman.root)
+  const tv = new Television(room, engine, player, lighting, cfg), fixtures = new Fixtures(room, lighting, win, cfg, model.case)
+  stage.scene.add(room.root, win.group, air.group, shelf.group, walkman.root)
   const house: House = new House(stage, lib, shelf, player, hifi, walkman, engine, hands)
   const bench = new Bench(house, room)
   house.bench = bench
@@ -88,7 +90,7 @@ async function boot() {
     if (i) { await ticker.wait(0.5); editMix(tape.id) }
   })
   const leave = async () => { mixer.close(); craft.close(); await bench.leave() }
-  const hud = new Hud(house, lib, player, engine, { settings: () => manual.open(), editMix, decorate, newMix, addMusic: () => void music() })
+  const hud = new Hud(house, lib, player, engine, { settings: () => manual.open(), editMix, decorate, newMix, addMusic: () => void music(), record: () => record(), tv: (d) => { tv.tune(tv.channel + d); set({ channel: tv.channel }) }, zoom: () => tv.onZoom?.(), channel: () => `${tv.channel + 1} · ${t('viz.' + CHANNELS[tv.channel])}` })
   ui.append(hud.root, craft.root, mixer.root, manual.root)
   mixer.onDecor = () => { mixer.close(); craft.open(); bench.see('card') }
   mixer.onClose = craft.onClose = () => void leave()
@@ -140,7 +142,7 @@ async function boot() {
     if (diff('bass', 'treble')) engine.setTone(s.bass, s.treble)
     if (diff('tapeSound', 'tapeType', 'hiss', 'wow', 'saturation')) engine.setTape(s.tapeSound, s.tapeType, s.hiss, s.wow, s.saturation)
     if (diff('foley')) engine.foley.out.gain.value = s.foley ** 1.5
-    if (diff('ambience', 'ambienceVolume')) { engine.ambience.set(s.ambience, s.ambienceVolume); win.rain = s.ambience === 'rain' ? 1 : 0 }
+    if (diff('ambience', 'ambienceVolume')) { engine.ambience.set(s.ambience, s.ambienceVolume); air.rain = s.ambience === 'rain' ? 1 : 0 }
     if (diff('output')) void engine.setOutput(s.output).then((ok) => { if (!ok && s.output !== 'default') { set({ output: 'default' }); hud.toast(t('toast.output'), 'warn') } })
     if (diff('wall')) { wallColor.set(s.wall); lighting.version++ }
     if (diff('gear')) { hifi.finish(); lighting.version++ }
@@ -148,11 +150,12 @@ async function boot() {
     if (diff('reducedMotion')) motion()
     if (diff('bigText')) document.body.classList.toggle('big', s.bigText)
     if (diff('channel')) tv.tune(s.channel, true)
+    if (diff('raise')) win.raise = s.raise
     if (diff('sort')) arrange(false)
     if (diff('lang')) { setLang(s.lang); if (was.lang) { hud.build(); shelf.refreshAll() } }
     was = { ...s }
   }
-  const motion = () => { const m = cfg().reducedMotion, on = m === 'on' || (m === 'auto' && still.matches); stage.rig.reduced = on; document.body.classList.toggle('still', on) }
+  const motion = () => { const m = cfg().reducedMotion, on = m === 'on' || (m === 'auto' && still.matches); stage.rig.reduced = Body.brisk = on; document.body.classList.toggle('still', on) }
   still.addEventListener('change', motion)
 
   // baja la calidad solo si de verdad cuesta mantener el ritmo
@@ -204,20 +207,22 @@ async function boot() {
   }
 
   await Promise.all(pending)
-  stage.hideFromEnv.push(shelf.group, walkman.root)
+  stage.hideFromEnv.push(shelf.group, walkman.root, air.group)
   house.go('room', true)
   const fit = () => stage.resize(innerWidth, innerHeight)
   addEventListener('resize', fit)
   fit()
   addEventListener('pointermove', (e) => { stage.rig.pointer((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2); engine.foley.pan = (e.clientX / innerWidth) * 2 - 1 })
 
-  let last = performance.now(), motor = 0
+  let last = performance.now(), motor = 0, skip = false
+  const testing = !!navigator.webdriver
   const beat = (dt: number) => {
     ticker.tick(dt)
     player.update()
     fixtures.update(dt)
     lighting.update(dt)
     win.update(dt, ticker.time)
+    air.update(dt, ticker.time, stage.height)
     shelf.update(dt)
     hifi.update(dt)
     walkman.update(dt, house.angles('W'))
@@ -234,7 +239,9 @@ async function boot() {
     last = now
     beat(dt)
     if (document.hidden) return
-    stage.rig.shift.target = mixer.on ? 0.42 : craft.on && innerWidth > 1100 ? 0.14 : 0
+    // sin foco, a medio ritmo: hay quien la deja de fondo todo el día
+    if (!document.hasFocus() && !testing && (skip = !skip)) return
+    stage.rig.shift.target = document.body.classList.contains('mini') ? 0 : mixer.on ? 0.42 : craft.on && innerWidth > 1100 ? 0.14 : hud.listing && !house.hand ? clamp(400 / innerWidth - 0.2, 0, 0.36) : 0
     tv.update(dt, stage.gl, place() === 'tv')
     hands.update(stage.rig.travel > 0.01)
     stage.render(dt, ticker.time)

@@ -15,6 +15,9 @@ export class Body {
   /** Balanceo por inercia al moverlo rápido. */
   swing = 0
 
+  /** Con movimiento reducido todo llega casi al instante, sin rebotes. */
+  static brisk = false
+
   constructor(readonly obj: Object3D) { obj.matrixAutoUpdate = true }
 
   place(p: Vector3, q: Quaternion) { this.pos.set(p); this.rot.set(q); this.sync() }
@@ -37,6 +40,7 @@ export class Body {
   private arrive() { return new Promise<void>((r) => { this.landed = r }) }
 
   step(dt: number) {
+    if (Body.brisk) dt *= 5
     if (this.anchor) {
       this.anchor.to.updateWorldMatrix(true, false)
       _m.multiplyMatrices(this.anchor.to.matrixWorld, this.anchor.offset).decompose(_p, _q, _s)
@@ -56,7 +60,7 @@ export class Body {
   private sync() {
     this.obj.position.copy(this.pos.value)
     this.obj.quaternion.copy(this.rot.value)
-    if (this.swing) {
+    if (this.swing && !Body.brisk) {
       // el objeto se queda un poco atrás respecto a la mano
       const v = this.pos.velocity
       _q.setFromAxisAngle(_p.set(-v.y * 0.4 - v.z, 0, 0).add(_s.set(0, v.x, -v.x * 0.5)).normalize(), Math.min(0.5, v.length() * 0.018 * this.swing))

@@ -139,6 +139,7 @@ input[type='color'] { width: 30px; height: 26px; padding: 0; border: 0; backgrou
 body.big { --z: 1.24; }
 body.mini .nav, body.mini .find, body.mini .tracks, body.mini .acts, body.mini .toasts, body.mini .hint { display: none; } body.mini .now { left: 12px; bottom: 8px; width: calc(100vw - 24px); display: grid; grid-template-columns: 1fr auto; column-gap: 8px; } body.mini .np-spine { display: none; } body.mini .np-bar, body.mini .np-bar::before { width: 100%; } body.mini .np-bar { grid-column: 1 / -1; grid-row: 2; position: relative; } body.mini .np-keys { grid-row: 1; grid-column: 2; margin: 0; } body.mini .win .os:not(.x) { display: none; } body.mini .drag { left: 0; right: 100px; }
 @media (max-width: 1000px) { .now { bottom: 78px; width: 210px; } .np-bar::before { width: 210px; } .tracks { width: 262px; right: 12px; } .nav .dymo { font-size: .74em; padding: 0 .6em; } .mixer { width: 64vw; } }
+@media (max-width: 1100px) { .hud[data-place='deck'] .now, .hud[data-place='walkman'] .now { display: none; } body.mini .hud .now { display: grid !important; } }
 @media (max-height: 560px) { .tracks { max-height: 58vh; } }
 @media (forced-colors: active) { .dymo, .paper { border: 1px solid; } }
 body.still *, body.still *::before { animation: none !important; transition: none !important; }

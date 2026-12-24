@@ -10,8 +10,9 @@ const out = join(root, '.work', 'shots')
 mkdirSync(out, { recursive: true })
 export async function launch(env = {}) {
   const app = await _electron.launch({
-    executablePath: join(root, 'node_modules/electron/dist/electron.exe'),
-    args: [root], cwd: root,
+    // TAPE_EXE prueba el ejecutable ya empaquetado
+    executablePath: process.env.TAPE_EXE ?? join(root, 'node_modules/electron/dist/electron.exe'),
+    args: process.env.TAPE_EXE ? [] : [root], cwd: root,
     env: { ...process.env, TAPE_TEST: '1', TAPE_DATA: join(root, '.work', 'profile'), ...env }
   })
   const page = await app.firstWindow()

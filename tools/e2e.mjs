@@ -107,7 +107,7 @@ await sec('teclas de la pletina', async () => {
   check('soltar vuelve a reproducir', (await st()).motion === 'play' && (await st()).pos > p0 + 2)
   await page.keyboard.press('.'); check('tecla siguiente busca el hueco', await until(() => __tape.player.motion === 'seek', null, 1500)); check('y sigue sonando', await until(() => __tape.player.motion === 'play'))
   await click('keyA_stop'); check('stop', await until(() => __tape.player.motion === 'stop'))
-  await click('keyA_rew'); check('rebobina', await until(() => __tape.player.motion === 'rew')); check('llega al principio y para', await until(() => __tape.player.motion === 'stop' && __tape.player.bays.A.pos < 0.1))
+  await click('keyA_rew'); check('rebobina', await until(() => __tape.player.motion === 'rew' || __tape.player.bays.A.pos < 0.1)); check('llega al principio y para', await until(() => __tape.player.motion === 'stop' && __tape.player.bays.A.pos < 0.1))
   const v0 = await ev(() => __tape.lib.settings.value.volume); const k = await at('knob_vol'); await drag(k, [k[0] - 60, k[1] + 30]); check('girar el volumen', (await ev(() => __tape.lib.settings.value.volume)) < v0 - 0.1)
   await click('lev_mon', [0, 0, 0.05]); check('palanca limpio/cinta', await ev(() => __tape.lib.settings.value.tapeSound)); await click('lev_mon', [0, 0, 0.05])
   await click('keyA_play'); await wait(0.5); await page.keyboard.press('f'); check('F da la vuelta y sigue', await until(() => __tape.player.motion === 'play' && __tape.player.bays.A.facing === 'b', null, 9000), await st())

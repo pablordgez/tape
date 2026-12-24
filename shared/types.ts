@@ -116,6 +116,8 @@ export interface Settings {
   rack: boolean
   ambient: number
   blinds: number
+  /** Cuánto está recogida la persiana de la ventana. */
+  raise: number
   wall: string
   gear: 'silver' | 'black' | 'champagne'
   quality: 'auto' | 'low' | 'medium' | 'high'
@@ -136,7 +138,7 @@ export const DEFAULT_SETTINGS: Settings = {
   lang: 'auto', volume: 0.7, balance: 0, bass: 0, treble: 0,
   tapeSound: false, tapeType: 2, hiss: 0.35, wow: 0.3, saturation: 0.4, reverse: 'both',
   foley: 0.7, ambience: 'off', ambienceVolume: 0.35, output: 'default',
-  hour: 'auto', lamp: true, rack: true, ambient: 0.35, blinds: 0.15, wall: '#2f5c5c', gear: 'silver',
+  hour: 'auto', lamp: true, rack: true, ambient: 0.35, blinds: 0.15, raise: 0.55, wall: '#2f5c5c', gear: 'silver',
   quality: 'auto', reducedMotion: 'auto', calmLights: false, bigText: false, ritual: 'full',
   channel: 0, sort: 'artist', online: false, welcomed: false, welcome: true, keys: {}
 }

@@ -399,6 +399,7 @@ export class House extends Emitter<{ toast: [string, ('info' | 'warn')?]; hand: 
       pick: (ray) => { if (this.place.value !== 'shelf') return null; const h = shelf.pick(ray); return h ? { distance: h.distance, data: h.id } : shelf.inside(ray) ? { distance: 50, data: null } : null },
       when: () => this.place.value === 'shelf' && !this.hand, cursor: () => (shelf.hover ? 'pointer' : 'grab'),
       hover: (over, id) => { const n = over ? ((id as string) ?? null) : null; if (n && n !== shelf.hover) { this.foley.pan = this.pan(); this.foley.play('tick', 0.5) } shelf.hover = n },
+      label: () => { const q = shelf.hover && this.lib.get(shelf.hover); return q ? `${q.title}${q.artist ? ' · ' + q.artist : ''}${q.missing ? ' · ' + t('toast.missing') : ''}` : null },
       down: (_g, id) => { id0 = (id as string) ?? ''; scrolling = false; shelf.velocity = 0 },
       drag: (g) => {
         if (!scrolling && id0 && Math.abs(g.ty) > 42 && Math.abs(g.ty) > Math.abs(g.tx) * 1.3) { const id = id0; id0 = ''; hands.drop(); void this.take(id); return }

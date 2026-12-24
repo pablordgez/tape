@@ -126,7 +126,7 @@ app.whenReady().then(() => {
   win = new BrowserWindow({
     width: w, height: h, minWidth: 420, minHeight: 300, useContentSize: true, show: false, backgroundColor: '#07090a', autoHideMenuBar: true, title: 'Tape',
     titleBarStyle: 'hidden', ...(process.platform === 'darwin' ? {} : { titleBarOverlay: false }),
-    icon: join(import.meta.dirname, '../../build/icon.png'),
+    icon: join(import.meta.dirname, '../renderer/icon.png'),
     ...(TEST ? { x: -6000, y: 0, skipTaskbar: true } : {}),
     webPreferences: { preload: join(import.meta.dirname, '../preload/preload.cjs'), backgroundThrottling: false, sandbox: true, contextIsolation: true, nodeIntegration: false, spellcheck: false }
   })

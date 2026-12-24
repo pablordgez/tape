@@ -63,6 +63,8 @@ function render(rate: number, r: () => number, hits: Hit[], len: number) {
       }
     }
   }
+  // redondea los picos: varios golpes a la vez no deben saturar la salida
+  for (let i = 0; i < n; i++) out[i] = Math.tanh(out[i] * 0.85)
   const fade = Math.min(n, Math.floor(rate * 0.01))
   for (let i = 0; i < fade; i++) out[n - 1 - i] *= i / fade
   return out

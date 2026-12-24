@@ -1,5 +1,5 @@
 /** Lo demás que vive en el cuarto y también se toca: flexo, persiana, reloj, caja de música, manual. */
-import { CanvasTexture, Mesh, MeshBasicMaterial, MeshStandardMaterial, SRGBColorSpace, SphereGeometry, BoxGeometry, Group } from 'three'
+import { CanvasTexture, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, Object3D, Quaternion, Euler, PlaneGeometry, MeshStandardMaterial, SRGBColorSpace, SphereGeometry, BoxGeometry, Group } from 'three'
 import type { Settings } from '@shared/types'
 import type { Hands } from '../core/hands'
 import { Spring } from '../core/motion'
@@ -26,8 +26,11 @@ export class Fixtures {
   lidOpen = false
   private lidHover = false
   private lastSec = -1
+  private blanks: Group
 
-  constructor(private room: Room, private light: Lighting, private win: Window, private settings: () => Settings) {
+  constructor(private room: Room, private light: Lighting, private win: Window, private settings: () => Settings, model: Object3D) {
+    this.blanks = blankStack(model)
+    room.root.add(this.blanks)
     const print = (w: number, h: number, draw: (g: G) => void) => { const [c, g] = canvas(w, h); draw(g); const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.anisotropy = 12; t.flipY = false; return t }
     const skin = (n: string, t: CanvasTexture, rough: number, key: string) => { const m = new MeshStandardMaterial({ map: t, roughness: rough }); m.userData.key = key; room.mesh(n).material = lightmapped(m, 'furn') }
 
@@ -61,10 +64,11 @@ export class Fixtures {
     hands.add({ on: this.room.get('lamp'), when: far, priority: 1, label: () => t('lamp'), up: (_g, tap) => { if (tap) { foley.play('lamp'); ev.set({ lamp: !s().lamp }) } } })
     hands.add({ on: this.room.get('rack_light'), when: () => place() === 'room' || place() === 'shelf', priority: 2, label: () => t('rack.light'), up: (_g, tap) => { if (tap) { foley.play('lamp', 0.8, 1.2); ev.set({ rack: !s().rack }) } } })
     let from = 0
-    hands.add({ on: this.win.group, when: () => place() === 'room' || place() === 'bench', cursor: 'ns-resize', label: () => t('blinds'), down: () => { from = this.win.raise }, drag: (g) => { const r = Math.max(0.02, Math.min(0.96, from - g.ty / 420)); if (Math.floor(r * 24) !== Math.floor(this.win.raise * 24)) foley.play('ratchet', 0.5, 0.8); this.win.raise = r }, up: (_g, tap) => { if (tap) { foley.play('lever', 0.5, 0.8); ev.set({ blinds: s().blinds > 0.5 ? 0.1 : 0.9 }) } } })
+    hands.add({ on: this.win.group, when: () => place() === 'room' || place() === 'bench', cursor: 'ns-resize', label: () => t('blinds'), down: () => { from = this.win.raise }, drag: (g) => { const r = Math.max(0.02, Math.min(0.96, from - g.ty / 420)); if (Math.floor(r * 24) !== Math.floor(this.win.raise * 24)) foley.play('ratchet', 0.5, 0.8); this.win.raise = r }, up: (_g, tap) => { if (!tap) ev.set({ raise: this.win.raise }); else { foley.play('lever', 0.5, 0.8); ev.set({ blinds: s().blinds > 0.5 ? 0.1 : 0.9 }) } } })
     hands.add({ on: [this.room.get('clock'), this.room.get('clock_face')], when: () => place() === 'room' || place() === 'shelf', label: () => t('clock'), up: (_g, tap) => { if (tap) { foley.play('ratchet'); const seq = ['auto', ...Object.values(HOURS)] as const, i = seq.indexOf(s().hour as never); ev.set({ hour: seq[(i + 1) % seq.length] as Settings['hour'] }) } } })
     hands.add({ on: this.room.get('manual'), when: () => place() !== 'bench', label: () => t('manual'), hover: (o) => o && foley.play('tick', 0.4), up: (_g, tap) => { if (tap) { foley.play('paper'); ev.manual() } } })
     hands.add({ on: [this.room.get('musicbox'), this.room.get('musiclid')], label: () => t('musicbox'), when: () => place() !== 'bench', hover: (o) => { this.lidHover = o; if (o) foley.play('paper', 0.4, 0.7) }, up: (_g, tap) => { if (tap) ev.addMusic() } })
+    hands.add({ on: this.blanks, when: () => place() === 'room' || place() === 'bench', priority: 1, label: () => t('mix.new'), hover: (o) => o && foley.play('tick', 0.4), up: (_g, tap) => { if (tap) { foley.play('shelfOut'); ev.blank() } } })
     // en la vista general, la plancha lleva a la mesa
     hands.add({ on: [this.room.get('cutmat'), this.room.get('dymo_body'), this.room.get('pencup'), ...[0, 1, 2].map((i) => this.room.get('washi' + i))], when: () => place() !== 'bench', label: () => t('go.bench'), hover: (o) => o && foley.play('tick', 0.4), up: (_g, tap) => { if (tap) ev.go('bench') } })
   }
@@ -86,6 +90,27 @@ export class Fixtures {
     this.bulb.color.setRGB(9 * w + 0.25, 6.2 * w + 0.22, 3.6 * w + 0.18)
     this.strip.color.setRGB(7 * l.rack.value, 5.2 * l.rack.value, 3 * l.rack.value)
   }
+}
+
+/** Pila de cintas vírgenes con su precinto, esperando a que alguien grabe algo. */
+function blankStack(model: Object3D) {
+  const g = new Group(), src = model.getObjectByName('case_lo') as Mesh
+  ;[['#d9491a', '60', 0.10], ['#22577a', '90', -0.16], ['#1b1b1d', '46', 0.05], ['#2e7d4f', '60', 0.24]].forEach(([c, n, a], i) => {
+    const [cv, q] = canvas(1016, 170)
+    q.fillStyle = c as string; q.fillRect(0, 0, 1016, 170); q.fillStyle = '#f3ead4'; q.fillRect(0, 128, 1016, 12)
+    font(q, 'wide', 104); q.textBaseline = 'middle'; q.fillText(`FX ${n}`, 34, 70); font(q, 'archivo', 34, 650); q.textAlign = 'right'; q.fillText('NORMAL POSITION', 980, 50); q.fillText('TYPE I  ·  STEREO', 980, 92)
+    const t = new CanvasTexture(cv); t.colorSpace = SRGBColorSpace; t.anisotropy = 8
+    const one = new Group(), body = new Mesh(src.geometry, new MeshPhysicalMaterial({ color: c as string, roughness: 0.35, clearcoat: 1, clearcoatRoughness: 0.08 })), face = new Mesh(new PlaneGeometry(1.06, 0.16), new MeshPhysicalMaterial({ map: t, roughness: 0.4, clearcoat: 1, clearcoatRoughness: 0.08 }))
+    // tumbada, con el lomo hacia quien mira
+    body.quaternion.copy(new Quaternion().setFromEuler(new Euler(-Math.PI / 2, 0, -Math.PI / 2, 'YXZ')))
+    body.rotation.set(-Math.PI / 2, 0, Math.PI / 2)
+    face.position.set(0, 0, 0.3525)
+    body.castShadow = body.receiveShadow = true
+    one.add(body, face); one.position.set((i % 2) * 0.04, 0.088 + i * 0.172, 0); one.rotation.y = a as number
+    g.add(one)
+  })
+  g.position.set(7.75, 0, 0.55); g.rotation.y = 0.24
+  return g
 }
 
 // ————— láminas —————

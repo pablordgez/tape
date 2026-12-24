@@ -1,0 +1,22 @@
+appId: app.tape.room
+productName: Tape
+directories:
+  output: release/room
+files:
+  - out/**
+  - package.json
+  # todo va empaquetado en out/: las dependencias no hacen falta en ejecución
+  - '!node_modules/**'
+icon: room/public/icon.png
+win:
+  target: nsis
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+mac:
+  target: dmg
+  category: public.app-category.music
+linux:
+  target: [AppImage]
+  category: AudioVideo
+publish: null

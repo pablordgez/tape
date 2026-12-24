@@ -12,7 +12,7 @@ import type { Place } from '../world/views'
 import { fill, h, icon } from './dom'
 import { plural, t } from './i18n'
 
-export interface HudActions { settings(): void; editMix(id: string): void; decorate(): void; newMix(): void; addMusic(): void }
+export interface HudActions { tv(d: number): void; zoom(): void; channel(): string; record(): void; settings(): void; editMix(id: string): void; decorate(): void; newMix(): void; addMusic(): void }
 
 export class Hud {
   readonly root = h('div', { class: 'hud' })
@@ -77,6 +77,7 @@ export class Hud {
   }
 
   search(q: string, focus = false) { this.input.value = q; this.lib.query.value = q; if (focus) { this.input.focus(); this.input.setSelectionRange(q.length, q.length) } }
+  get listing() { return this.list.classList.contains('on') }
   get searching() { return document.activeElement === this.input }
   say(s: string) { this.live.textContent = ''; requestAnimationFrame(() => { this.live.textContent = s }) }
   toast(s: string, kind: 'info' | 'warn' = 'info') {
@@ -128,7 +129,10 @@ export class Hud {
         if (bay.open) { A.push(b(t('act.out') + tag, '', () => void house.takeFrom(id), true)); A.push(b(t('act.shelfit') + tag, '', () => void house.putAway(it))) }
         else if (player.active === id) A.push(b(t('act.flip') + tag, 'F', () => void house.flip(id)))
       }
-    } else if (place === 'bench' && !bench) A.push(b(t('mix.new'), '', () => this.act.newMix(), true))
+      if (place === 'deck' && player.rec) A.push(b(t('key.stop'), '', () => player.stop(), true))
+      else if (place === 'deck' && player.bays.A.tape && player.bays.B.tape?.kind === 'mix' && !player.bays.A.open && !player.bays.B.open) A.push(b(t('act.record'), '', () => this.act.record(), true))
+    } else if (place === 'tv') A.push(b('‹', '', () => this.act.tv(-1)), b(this.act.channel(), '', () => this.act.tv(1)), b('›', '', () => this.act.tv(1)), b(t('act.zoom'), '', () => this.act.zoom()))
+    else if (place === 'bench' && !bench) A.push(b(t('mix.new'), '', () => this.act.newMix(), true))
     else if (place === 'room' && !lib.albums.length) A.push(b(t('man.add'), '', () => this.act.addMusic(), true))
     fill(this.acts, A)
 
