@@ -1,135 +1,48 @@
 {
   "name": "tape",
-  "version": "0.1.0",
-  "packageManager": "pnpm@11.7.0",
+  "version": "2.0.0-alpha.1",
   "private": true,
-  "desktopName": "Tape",
-  "description": "A tactile, local-first cassette player for digital music libraries.",
-  "author": "Tape contributors",
-  "main": "./out/main/index.js",
+  "description": "Un cuarto con tus cintas: tu música local convertida en casetes que se cogen, se abren y se ponen.",
+  "author": "Tape",
+  "license": "UNLICENSED",
   "type": "module",
+  "main": "./out/main/main.js",
+  "packageManager": "pnpm@11.7.0",
   "scripts": {
-    "dev": "npm run native:build:debug && electron-vite dev",
-    "build": "npm run typecheck && electron-vite build",
+    "dev": "electron-vite dev",
+    "build": "tsc --noEmit && electron-vite build",
     "preview": "electron-vite preview",
-    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
+    "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest",
-    "test:library": "node scripts/generate-test-library.mjs",
-    "test:codecs": "node scripts/generate-codec-corpus.mjs",
-    "assets:icons": "icon-gen -i build/icon.svg -o build --ico --ico-name icon --icns --icns-name icon && node scripts/render-app-icon.mjs",
-    "release:metadata": "node scripts/generate-release-metadata.mjs",
-    "release:preflight": "node scripts/check-release-readiness.mjs",
-    "release:manifest": "node scripts/generate-artifact-manifest.mjs",
-    "release:verify": "node scripts/verify-artifact-manifest.mjs",
-    "field-test": "npm run test:library && node scripts/generate-cassette-edge-library.mjs && node scripts/generate-grouping-library.mjs && npm run native:build:debug && npm run build && node scripts/field-test.mjs && node scripts/cassette-edge-field-test.mjs && node scripts/grouping-field-test.mjs && node scripts/scan-recovery-field-test.mjs && node scripts/mixtape-field-test.mjs && node scripts/library-integrity-field-test.mjs && node scripts/accessibility-field-test.mjs",
-    "field-test:packaged": "node scripts/field-test.mjs",
-    "field-test:packaged:full": "node scripts/packaged-field-matrix.mjs",
-    "field-test:performance": "node scripts/performance-field-test.mjs",
-    "field-test:craft": "node scripts/craft-field-test.mjs",
-    "smoke:packaged": "node scripts/package-launch-smoke.mjs",
-    "soak": "npm run test:codecs && npm run native:build:debug && npm run build && node scripts/soak-field-test.mjs",
-    "native:check": "node scripts/run-cargo.mjs check --workspace",
-    "native:test": "node scripts/run-cargo.mjs test --workspace",
-    "native:build:debug": "node scripts/run-cargo.mjs build --workspace",
-    "native:build": "node scripts/run-cargo.mjs build --workspace --release",
-    "native:stage": "npm run native:build && node scripts/stage-native.mjs",
-    "native:smoke": "node scripts/native-decode-smoke.mjs",
-    "native:transport-smoke": "node scripts/native-transport-smoke.mjs",
-    "native:codec-smoke": "node scripts/native-codec-smoke.mjs",
-    "verify": "npm run test && npm run typecheck && npm run native:test && npm run native:build:debug && npm run test:library && npm run test:codecs && npm run native:smoke && npm run native:transport-smoke && npm run native:codec-smoke && npm run build",
-    "package": "npm run assets:icons && npm run release:metadata && npm run native:stage && npm run build && electron-builder --dir",
-    "dist": "npm run assets:icons && npm run release:metadata && npm run native:stage && npm run build && electron-builder --publish never && npm run release:manifest && npm run release:verify",
-    "dist:release": "node scripts/build-release.mjs"
+    "assets:fetch": "node workshop/fetch-assets.mjs",
+    "assets:build": "blender -b --factory-startup --python workshop/build.py -- tape room bake size=2048 spp=1024 && node workshop/pack.mjs",
+    "package": "pnpm build && electron-builder --dir",
+    "dist": "pnpm build && electron-builder --publish never"
   },
   "dependencies": {
-    "@fontsource-variable/newsreader": "5.2.10",
-    "@fontsource/ibm-plex-mono": "5.2.7",
-    "@msgpack/msgpack": "3.1.2",
-    "@react-three/drei": "10.7.7",
-    "@react-three/fiber": "9.6.1",
-    "chokidar": "5.0.0",
-    "electron-updater": "6.8.9",
-    "lucide-react": "1.24.0",
-    "music-metadata": "11.13.0",
-    "react": "19.2.7",
-    "react-dom": "19.2.7",
-    "three": "0.185.1",
-    "zustand": "5.0.14"
+    "@fontsource-variable/archivo": "^5.3.1",
+    "@fontsource/courier-prime": "^5.3.1",
+    "@fontsource/dseg7-classic": "^5.3.1",
+    "@fontsource/monoton": "^5.3.1",
+    "@fontsource/nothing-you-could-do": "^5.3.1",
+    "@fontsource/permanent-marker": "^5.3.1",
+    "@fontsource/reenie-beanie": "^5.3.1",
+    "@fontsource/righteous": "^5.3.1",
+    "mediabunny": "^1.66.8",
+    "music-metadata": "^13.6.4",
+    "n8ao": "^2.1.2",
+    "postprocessing": "^6.39.6",
+    "three": "^0.187.0"
   },
   "devDependencies": {
-    "@react-three/rapier": "2.2.0",
-    "@testing-library/jest-dom": "6.9.1",
-    "@testing-library/react": "16.3.2",
-    "@types/node": "24.10.1",
-    "@types/react": "19.2.14",
-    "@types/react-dom": "19.2.3",
-    "@types/three": "0.185.1",
-    "@vitejs/plugin-react": "5.2.0",
-    "axe-core": "^4.12.1",
-    "electron": "43.1.0",
-    "electron-builder": "26.15.3",
-    "electron-vite": "5.0.0",
-    "ffmpeg-static": "^5.3.0",
-    "icon-gen": "5.0.0",
-    "jsdom": "29.1.1",
-    "playwright": "1.61.1",
-    "sharp": "0.33.5",
-    "typescript": "7.0.2",
-    "vite": "7.3.6",
-    "vitest": "4.1.10"
-  },
-  "build": {
-    "appId": "com.tape.player",
-    "productName": "Tape",
-    "files": [
-      "out/**/*"
-    ],
-    "directories": {
-      "output": "release"
-    },
-    "extraResources": [
-      {
-        "from": ".artifacts/native",
-        "to": "bin"
-      },
-      {
-        "from": "build/release",
-        "to": "release-metadata"
-      }
-    ],
-    "mac": {
-      "category": "public.app-category.music",
-      "icon": "build/icon.icns"
-    },
-    "linux": {
-      "category": "AudioVideo",
-      "syncDesktopName": true,
-      "target": [
-        "AppImage",
-        "flatpak"
-      ],
-      "icon": "build/icons"
-    },
-    "flatpak": {
-      "runtime": "org.freedesktop.Platform",
-      "sdk": "org.freedesktop.Sdk",
-      "runtimeVersion": "24.08",
-      "useWaylandFlags": true,
-      "finishArgs": [
-        "--socket=wayland",
-        "--socket=fallback-x11",
-        "--socket=pulseaudio",
-        "--share=ipc",
-        "--device=dri",
-        "--filesystem=host:ro"
-      ]
-    },
-    "win": {
-      "target": [
-        "nsis"
-      ],
-      "icon": "build/icon.ico"
-    }
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.187.0",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "electron-vite": "^6.0.0",
+    "playwright-core": "^1.66.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2"
   }
 }

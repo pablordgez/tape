@@ -1,28 +1,21 @@
+import { defineConfig } from 'electron-vite'
 import { resolve } from 'node:path'
-import { defineConfig, externalizeDepsPlugin } from 'electron-vite'
-import react from '@vitejs/plugin-react'
+
+const at = (p: string) => resolve(import.meta.dirname, p)
 
 export default defineConfig({
   main: {
-    plugins: [externalizeDepsPlugin()]
+    build: { externalizeDeps: { exclude: ['music-metadata'] }, rollupOptions: { input: { main: at('desktop/main.ts'), scanner: at('desktop/scanner.ts') } } },
+    resolve: { alias: { '@shared': at('shared') } }
   },
   preload: {
-    plugins: [externalizeDepsPlugin()],
-    build: {
-      rollupOptions: {
-        output: {
-          format: 'cjs',
-          entryFileNames: 'index.cjs'
-        }
-      }
-    }
+    build: { rollupOptions: { input: { preload: at('desktop/preload.ts') }, output: { format: 'cjs', entryFileNames: '[name].cjs' } } },
+    resolve: { alias: { '@shared': at('shared') } }
   },
   renderer: {
-    resolve: {
-      alias: {
-        '@renderer': resolve('src/renderer/src')
-      }
-    },
-    plugins: [react()]
+    root: at('room'),
+    build: { rollupOptions: { input: at('room/index.html') }, target: 'esnext', assetsInlineLimit: 0 },
+    resolve: { alias: { '@shared': at('shared') } },
+    worker: { format: 'es' }
   }
 })

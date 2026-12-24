@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob: 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: tape:; media-src 'self' data: blob: tape:; connect-src 'self' blob: data: tape: ws:; font-src 'self' data:" />
+    <title>Tape</title>
+  </head>
+  <body>
+    <canvas id="room" tabindex="-1" aria-hidden="true"></canvas>
+    <div id="ui"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
