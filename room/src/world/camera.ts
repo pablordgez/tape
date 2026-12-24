@@ -24,10 +24,15 @@ export class CameraRig {
   readonly focus = new Spring(15, 1.1, 1)
   readonly blur = new Spring(0, 1.2, 1)
   private pull = new Spring(0, 0.9, 1)
+  /** Descentra la imagen (en medias pantallas) para dejar sitio a un panel. */
+  readonly shift = new Spring(0, 1.1, 1)
+  private shown = 0
   private mouse = { x: 0, y: 0, sx: 0, sy: 0 }
   view!: View
   /** Desplazamientos que suman otros sistemas (arrastrar la estantería, etc.). */
   readonly offset = new Vector3()
+  /** Enfoque prestado: mientras haya algo en la mano, el fondo se desenfoca. */
+  near: { dist: number; blur: number } | null = null
   reduced = false
   speed = 1
 
@@ -55,6 +60,8 @@ export class CameraRig {
 
   update(dt: number, t: number, aspect: number) {
     const c = this.camera, d = dt * this.speed
+    this.focus.target = this.near?.dist ?? this.view.focus ?? this.pos.target.distanceTo(this.to.target)
+    this.blur.target = this.near?.blur ?? this.view.blur ?? 0
     this.pos.step(d); this.to.step(d); this.fov.step(d); this.focus.step(d); this.blur.step(d); this.pull.step(d)
     const k = damp(4, dt)
     this.mouse.sx += (this.mouse.x - this.mouse.sx) * k
@@ -81,7 +88,13 @@ export class CameraRig {
       .add(this.offset)
     _t.copy(this.to.value).add(this.offset).addScaledVector(right, this.mouse.sx * sway * 0.22).addScaledVector(up, this.mouse.sy * sway * 0.14)
     c.lookAt(_t)
-    if (c.fov !== this.fov.value || c.aspect !== aspect) { c.fov = this.fov.value; c.aspect = aspect; c.updateProjectionMatrix() }
+    const sh = this.shift.step(d)
+    if (c.fov !== this.fov.value || c.aspect !== aspect || Math.abs(sh - this.shown) > 1e-4) {
+      c.fov = this.fov.value; c.aspect = aspect; this.shown = sh
+      if (Math.abs(sh) > 1e-3) c.setViewOffset(2000, 2000 / aspect, sh * 1000, 0, 2000, 2000 / aspect); else if (c.view) c.clearViewOffset()
+      c.aspect = aspect
+      c.updateProjectionMatrix()
+    }
     c.updateMatrixWorld()
   }
 

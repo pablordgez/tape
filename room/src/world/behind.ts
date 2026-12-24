@@ -30,7 +30,7 @@ export class Behind {
   sync() {
     const l = this.light, d = l.day
     const warm = new Color(1, 0.72, 0.46)
-    const fill = warm.clone().multiplyScalar(0.10 + l.ambient.value * 0.55).add(d.sky.clone().multiplyScalar(d.si * 0.16)).add(new Color(1, 0.7, 0.45).multiplyScalar(l.lamp.value * 0.07 + l.rack.value * 0.05))
+    const fill = warm.clone().multiplyScalar(0.05 + l.ambient.value * 0.34).add(d.sky.clone().multiplyScalar(d.si * 0.09)).add(new Color(1, 0.7, 0.45).multiplyScalar(l.lamp.value * 0.07 + l.rack.value * 0.05))
     this.walls.color.copy(fill)
     const u = this.pane.uniforms
     u.c.value.copy(d.sun).lerp(d.sky, 0.5)

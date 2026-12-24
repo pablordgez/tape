@@ -67,7 +67,9 @@ export class Lighting {
   readonly sun = new SpotLight(0xffa050, 0, 0, 0.45, 0.1, 2)
   private rackPts: PointLight[] = []
   private tvPt = new PointLight(0xffffff, 0, 0, 2)
-  private fillPt = new PointLight(0xffe0c0, 0, 0, 2)
+  /** Luz de lectura sobre lo que se tiene en la mano; el resto del cuarto se atenúa. */
+  readonly handPt = new PointLight(0xffe6cc, 0, 7, 1.6)
+  readonly hush = new Spring(0, 1.1, 1)
   private skyPt = new PointLight(0xffffff, 0, 0, 2)
   private meterPt = new PointLight(0xffc890, 0, 6, 2)
   private cookie = blindsCookie()
@@ -101,10 +103,9 @@ export class Lighting {
     this.sun.shadow.camera.far = 60
     for (const x of [-4.4, -0.8]) { const p = new PointLight(0xffd9a0, 0, 0, 2); p.position.set(x, 9.0, -0.75); this.rackPts.push(p) }
     this.tvPt.position.set(4.39, 1.9, 1.7)
-    this.fillPt.position.set(1, 15, 11)
     this.skyPt.position.set(11.4, 7.2, -1.6)
     this.meterPt.position.set(-3.3, 1.0, 1.6)
-    this.group.add(this.spot, this.spot.target, this.sun, this.sun.target, ...this.rackPts, this.tvPt, this.fillPt, this.skyPt, this.meterPt)
+    this.group.add(this.spot, this.spot.target, this.sun, this.sun.target, ...this.rackPts, this.tvPt, this.handPt, this.skyPt, this.meterPt)
   }
 
   setHour(h: number, instant = false) {
@@ -116,18 +117,18 @@ export class Lighting {
   }
 
   update(dt: number) {
-    const lamp = this.lamp.step(dt), rack = this.rack.step(dt), amb = this.ambient.step(dt), bl = this.blinds.step(dt)
+    const lamp = this.lamp.step(dt), rack = this.rack.step(dt), amb = this.ambient.step(dt), bl = this.blinds.step(dt), quiet = 1 - 0.62 * this.hush.step(dt)
     this.day = sampleDay(this.shownHour.step(dt))
     const d = this.day
     const tilt = Math.round(bl * 20) / 20
     if (tilt !== this.lastTilt) { this.lastTilt = tilt; this.cookie.draw(tilt) }
 
     const lampC = new Color(1, 0.62, 0.32), rackC = new Color(1, 0.76, 0.46), ambC = new Color(1, 0.80, 0.60)
-    const LAMP = 300 * lamp, SUN = 2700 * d.ui
+    const LAMP = 215 * lamp * quiet, SUN = 2700 * d.ui * quiet
     this.spot.color.copy(lampC); this.spot.intensity = LAMP
     this.sun.color.copy(d.sun); this.sun.intensity = SUN
-    for (const p of this.rackPts) { p.color.copy(rackC); p.intensity = 10 * rack }
-    this.fillPt.color.copy(ambC); this.fillPt.intensity = 170 * amb
+    for (const p of this.rackPts) { p.color.copy(rackC); p.intensity = 4.6 * rack * quiet }
+    this.handPt.intensity = 5.5 * this.hush.value
     this.skyPt.color.copy(d.sky); this.skyPt.intensity = 7 * d.si
     this.tvPt.color.copy(this.tvGlow); this.tvPt.intensity = 7
     this.meterPt.color.copy(this.meterGlow); this.meterPt.intensity = 0.5
@@ -138,9 +139,9 @@ export class Lighting {
     }
     const skyOpen = lerp(1, 0.35, bl)
     set('lamp', lampC, (Math.PI * LAMP) / 25.3)
-    set('ambient', ambC, 13 * amb)
-    set('rack', rackC, 3.2 * rack)
-    set('sky', d.sky, 1.5 * d.si * skyOpen)
+    set('ambient', ambC, 13 * amb * quiet)
+    set('rack', rackC, 2.2 * rack * quiet)
+    set('sky', d.sky, 1.5 * d.si * skyOpen * quiet)
     set('sun', d.sun, ((Math.PI * SUN) / 2533) * lerp(0.5, 0.12, bl))
     set('tv', this.tvGlow, 1.1)
 

@@ -1,4 +1,4 @@
-import { Color, IUniform, Material, MeshPhysicalMaterial, MeshStandardMaterial, Texture, Vector2, Vector3, DoubleSide, FrontSide } from 'three'
+import { Color, IUniform, Material, MeshPhysicalMaterial, MeshStandardMaterial, Texture, Vector2, Vector3, DoubleSide, FrontSide, ShaderChunk } from 'three'
 import { brushed, file, paperGrain, plasticGrain, smudges } from './textures'
 
 export type Atlas = 'arch' | 'furn' | null
@@ -41,7 +41,8 @@ export function lightmapped(m: MeshStandardMaterial, atlas: 'arch' | 'furn') {
 }
 
 let CHUNK_BEGIN = '#include <lights_fragment_begin>'
-import { ShaderChunk } from 'three'
+/** Sin luces puntuales: los cristales reflejan el cuarto, no bombillas de mentira. */
+export const NO_POINTS = ShaderChunk.lights_fragment_begin.replaceAll('NUM_POINT_LIGHTS', '0')
 {
   // la difusa de los puntos se descarta en superficies horneadas; su brillo especular se queda
   const src = ShaderChunk.lights_fragment_begin
@@ -63,9 +64,11 @@ export function clearPlastic(opts: { color?: number; opacity?: number; roughness
   m.onBeforeCompile = (s) => {
     s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', /* glsl */ `
       vec3 spec = reflectedLight.directSpecular + reflectedLight.indirectSpecular;
-      float fr = pow(1.0 - saturate(dot(normalize(vViewPosition), normal)), 4.0);
+      float fr = pow(1.0 - saturate(abs(dot(normalize(vViewPosition), normal))), 4.0);
       float a = saturate(diffuseColor.a + max(spec.r, max(spec.g, spec.b)) * 0.9 + fr * 0.22);
-      gl_FragColor = vec4((outgoingLight * mix(diffuseColor.a, 1.0, 0.25) + spec) / max(a, 0.001), a);`)
+      vec3 body = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;
+      gl_FragColor = vec4(min(body * diffuseColor.a + spec, vec3(9.0)) / max(a, 0.001), a);`)
+      .replace('#include <lights_fragment_begin>', NO_POINTS)
   }
   m.customProgramCacheKey = () => 'clear'
   return m
@@ -114,7 +117,7 @@ const DEFS: Record<string, Def> = {
   mat_green: () => std({ color: 0x1d4a41, roughness: 0.85, bumpMap: plasticGrain(), bumpScale: 0.3 }),
   paper: () => std({ color: 0xe6dcc4, roughness: 0.9, bumpMap: paperGrain(), bumpScale: 0.25 }),
   card: () => std({ color: 0xa87b4b, roughness: 0.95, bumpMap: paperGrain(), bumpScale: 0.9 }),
-  ceramic: () => phy({ color: 0xd9d2c2, roughness: 0.35, clearcoat: 0.8, clearcoatRoughness: 0.12 }),
+  ceramic: () => phy({ color: 0x9c978c, roughness: 0.35, clearcoat: 0.8, clearcoatRoughness: 0.12 }),
   frame: () => std({ color: 0x16130f, roughness: 0.45 }),
   poster: () => std({ color: 0xffffff, roughness: 0.8 }),
   clockface: () => std({ color: 0xffffff, roughness: 0.7 }),

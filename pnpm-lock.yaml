@@ -11,6 +11,18 @@ importers:
       '@fontsource-variable/archivo':
         specifier: ^5.3.1
         version: 5.3.1
+      '@fontsource-variable/fraunces':
+        specifier: ^5.3.2
+        version: 5.3.2
+      '@fontsource/abril-fatface':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource/audiowide':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource/bebas-neue':
+        specifier: ^5.3.1
+        version: 5.3.1
       '@fontsource/courier-prime':
         specifier: ^5.3.1
         version: 5.3.1
@@ -30,6 +42,9 @@ importers:
         specifier: ^5.3.1
         version: 5.3.1
       '@fontsource/righteous':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource/shrikhand':
         specifier: ^5.3.1
         version: 5.3.1
       mediabunny:
@@ -217,6 +232,18 @@ packages:
   '@fontsource-variable/archivo@5.3.1':
     resolution: {integrity: sha512-kslyKExv7f1/M2puYDcNKh7cqWIBkkjKguP4cX2luuXuAW4Ogzz9DFvm6g8p92sozdTBUaxum0KNyrLvZt+DYg==}
 
+  '@fontsource-variable/fraunces@5.3.2':
+    resolution: {integrity: sha512-OGyiJOTaae2Wf6PO26LGuXTAgZTV11gb0vqs+F6xpmk5OkUvnCArlIT//2yV78XgYGvrgDPUJzC4Gq9jdso7DQ==}
+
+  '@fontsource/abril-fatface@5.3.1':
+    resolution: {integrity: sha512-YpdrHgEDl2vhUW5hfylpkHvqzAAchMdVEIp8vUm4OGMsSW+CoIM8Mkv9W09O2WkSTPleJ8VxDYlCnjyC6V3Faw==}
+
+  '@fontsource/audiowide@5.3.1':
+    resolution: {integrity: sha512-4IXduNq4xnH7lltESqFwBrnEkL6e9XwYsybIpaS2k42hvEETYLPS8bLdDhm71meQVkDXaqJRIC8HlOsS6aoj8Q==}
+
+  '@fontsource/bebas-neue@5.3.1':
+    resolution: {integrity: sha512-HGNIidfZwrosUnhuajVMR76AsXsvCXqIAs4/dHcNri/kWXmKBKu08304SgqAIx3FVhLAimwpioSsBgNQGEFC8w==}
+
   '@fontsource/courier-prime@5.3.1':
     resolution: {integrity: sha512-IsBDcWOzJV5BeOjIN/kv0/DMTLWgRNidVXoR6lceeKNnUzQxQQ3vPgituqXqCAjts3iicyE9KT/hWBV6+JwdAw==}
 
@@ -237,6 +264,9 @@ packages:
 
   '@fontsource/righteous@5.3.1':
     resolution: {integrity: sha512-fVbPFYEW2YjmaV2x87wdT42JaC1247ok3FAEi6SiXpJJh32N5gAMIbLQp1ML5wk/4ocmMCychUr9Ht4bFTKSOA==}
+
+  '@fontsource/shrikhand@5.3.1':
+    resolution: {integrity: sha512-tla7NqpUaY+IwHzmMsNksON8L8f3UTpcr5MRYxDQxZjd0g7undU801m8SYndk+g9lDUBvkUp5yjDj9iA95BvBw==}
 
   '@isaacs/fs-minipass@4.0.1':
     resolution: {integrity: sha512-wgm9Ehl2jpeqP3zw/7mo3kRHFp5MEDhqAdwy1fTGkHAwnkGOVsgpvQhL8B5n1qlb01jV3n/bI0ZfZp5lWA1k4w==}
@@ -2205,6 +2235,14 @@ snapshots:
 
   '@fontsource-variable/archivo@5.3.1': {}
 
+  '@fontsource-variable/fraunces@5.3.2': {}
+
+  '@fontsource/abril-fatface@5.3.1': {}
+
+  '@fontsource/audiowide@5.3.1': {}
+
+  '@fontsource/bebas-neue@5.3.1': {}
+
   '@fontsource/courier-prime@5.3.1': {}
 
   '@fontsource/dseg7-classic@5.3.1': {}
@@ -2218,6 +2256,8 @@ snapshots:
   '@fontsource/reenie-beanie@5.3.1': {}
 
   '@fontsource/righteous@5.3.1': {}
+
+  '@fontsource/shrikhand@5.3.1': {}
 
   '@isaacs/fs-minipass@4.0.1':
     dependencies:

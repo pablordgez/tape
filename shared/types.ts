@@ -127,6 +127,8 @@ export interface Settings {
   sort: 'artist' | 'title' | 'year' | 'added' | 'color'
   online: boolean
   welcomed: boolean
+  /** La cinta de bienvenida sigue en la estantería. */
+  welcome: boolean
   keys: Partial<Record<string, string>>
 }
 
@@ -136,7 +138,7 @@ export const DEFAULT_SETTINGS: Settings = {
   foley: 0.7, ambience: 'off', ambienceVolume: 0.35, output: 'default',
   hour: 'auto', lamp: true, rack: true, ambient: 0.35, blinds: 0.15, wall: '#2f5c5c', gear: 'silver',
   quality: 'auto', reducedMotion: 'auto', calmLights: false, bigText: false, ritual: 'full',
-  channel: 0, sort: 'artist', online: false, welcomed: false, keys: {}
+  channel: 0, sort: 'artist', online: false, welcomed: false, welcome: true, keys: {}
 }
 
 export interface ArtCandidate { id: string; thumb: string; full: string; title: string; artist: string; year?: string; score: number; page: string }

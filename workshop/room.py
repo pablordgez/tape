@@ -410,7 +410,7 @@ def walkman():
         cyl("wm_jack", (-0.36, 0.71, 0.0), 0.04, 0.03, M["steel"], 0.004, axis="y", n=20)
         cyl("wm_led", (-0.38, -0.565, 0.135), 0.018, 0.02, M["key_red"], 0.004, n=16)
     # auriculares, apoyados en el tablero
-    hp = empty("headphones", (2.25, 0.0, 1.85))
+    hp = empty("headphones", (3.85, 0.0, 1.85))
     with within(hp, ""):
         r = 0.78
         arc = [(math.cos(a) * r, 0.16, -math.sin(a) * r * 1.05) for a in [math.pi * i / 12 for i in range(13)]]
@@ -420,7 +420,7 @@ def walkman():
             parts.append(lathe("h", (s * r * 0.86, 0.2, 0.42), [(0.0001, -0.07), (0.17, -0.07), (0.225, -0.04), (0.235, 0.0), (0.225, 0.035), (0.0001, 0.05)], M["foam"], axis="x", n=36))
             parts.append(lathe("h", (s * r * 0.99, 0.2, 0.42), [(0.0001, -0.03), (0.15, -0.03), (0.16, 0.0), (0.14, 0.03), (0.0001, 0.035)], M["black"], axis="x", n=32))
         join("hp", parts)
-    tube("hp_cable", [(1.58, 0.12, 2.3), (1.45, 0.02, 2.6), (1.0, 0.018, 2.72), (0.3, 0.018, 2.6), (-0.15, 0.018, 2.3), (-0.1, 0.02, 1.5), (0.1, 0.03, 1.05), (0.39, 0.15, 1.08), (0.39, 0.19, 1.22)], 0.014, M["black"], atlas="", n=8, res=10)
+    tube("hp_cable", [(x + 1.6, y, z) for x, y, z in ((1.58, 0.12, 2.3), (1.45, 0.02, 2.6), (1.0, 0.018, 2.72), (0.3, 0.018, 2.6), (-0.15, 0.018, 2.3), (-0.1, 0.02, 1.5), (0.1, 0.03, 1.05), (0.39, 0.15, 1.08), (0.39, 0.19, 1.22))], 0.014, M["black"], atlas="", n=8, res=10)
 
 
 def bench():
@@ -487,7 +487,7 @@ def decor():
                 c = p.data.vertices[lp.vertex_index].co
                 uv.data[li].uv = (c.x / (fw - 0.24) + 0.5, c.z / (fh - 0.24) + 0.5)
         # manual de instrucciones
-        man = rbox("manual", (4.4, 0.035, 2.05), 1.05, 1.5, 0.05, 0.01, M["paper"], r=0.004, axis="y")
+        man = rbox("manual", (6.0, 0.035, 2.0), 1.05, 1.5, 0.05, 0.01, M["paper"], r=0.004, axis="y")
         rot(man, ry=9)
         uv = man.data.uv_layers["UVMap"]
         for li, lp in enumerate(man.data.loops):

@@ -14,7 +14,9 @@ class FilmEffect extends Effect {
       void mainImage(const in vec4 i, const in vec2 uv, out vec4 o){
         vec3 c = i.rgb;
         float l = dot(c, vec3(.2126,.7152,.0722));
-        c = mix(vec3(l), c, uSat);
+        c = max(mix(vec3(l), c, uSat), 0.);
+        // curva en S suave sobre la luz percibida: negros que pesan sin quemar el papel
+        vec3 p = pow(c, vec3(.4545)); p = mix(p, p*p*(3.-2.*p), .42); c = pow(p, vec3(2.2));
         c = mix(c, c*vec3(1.035,1.0,.945), smoothstep(.15,.9,l));
         c = mix(c, c*vec3(.95,1.0,1.07)+vec3(.000,.0016,.0036), 1.-smoothstep(.0,.30,l));
         vec2 d = (uv-.5)*vec2(1.0,.86);
@@ -22,7 +24,7 @@ class FilmEffect extends Effect {
         float g = hash(uv*resolution + fract(uT)*917.) + hash(uv*resolution*.5 + fract(uT*1.3)*431.) - 1.;
         c = pow(max(pow(max(c,0.), vec3(.4545)) + g*grain*(.55+.45*(1.-l)), 0.), vec3(2.2));
         o = vec4(c, i.a);
-      }`, { blendFunction: BlendFunction.NORMAL, uniforms: new Map<string, Uniform>([['grain', new Uniform(0.016)], ['vig', new Uniform(0.55)], ['uSat', new Uniform(1.12)], ['uT', new Uniform(0)]]) })
+      }`, { blendFunction: BlendFunction.NORMAL, uniforms: new Map<string, Uniform>([['grain', new Uniform(0.016)], ['vig', new Uniform(0.55)], ['uSat', new Uniform(1.24)], ['uT', new Uniform(0)]]) })
   }
   update(_r: unknown, _b: unknown, dt?: number) { const u = this.uniforms.get('uT')!; u.value = (u.value + (dt ?? 0)) % 10 }
 }
@@ -51,7 +53,7 @@ export class Stage {
   /** Lo que no debe salir en los reflejos (tarda o se mueve). */
   readonly hideFromEnv: Object3D[] = []
 
-  constructor(readonly el: HTMLCanvasElement, private light: Lighting) {
+  constructor(readonly el: HTMLCanvasElement, readonly light: Lighting) {
     this.gl = new WebGLRenderer({ canvas: el, antialias: false, powerPreference: 'high-performance', stencil: false, depth: false })
     this.gl.toneMapping = NoToneMapping
     this.gl.outputColorSpace = SRGBColorSpace
