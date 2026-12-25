@@ -138,7 +138,7 @@ export class Hifi {
     for (const w of ['A', 'B'] as const) {
       const b = () => this.player.bays[w]
       hands.add({
-        on: [room.get('doorframe' + w), room.get('doorglass' + w)], when: here, label: () => (b().open ? t('door.close') : t('door.open')),
+        on: [room.get('doorframe' + w), room.get('doorglass' + w)], when: here, priority: 2, label: () => (b().open ? t('door.close') : t('door.open')),
         up: (_g, tap) => { if (tap) { if (b().open) this.close(w); else this.ev.eject(w) } }
       })
     }

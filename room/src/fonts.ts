@@ -1,3 +1,6 @@
+import '@fontsource/m-plus-rounded-1c/latin-500.css'
+import '@fontsource/m-plus-rounded-1c/latin-700.css'
+import '@fontsource/m-plus-rounded-1c/latin-800.css'
 import '@fontsource-variable/archivo/wdth.css'
 import '@fontsource-variable/fraunces/index.css'
 import '@fontsource/bebas-neue/400.css'

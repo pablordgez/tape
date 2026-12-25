@@ -33,7 +33,7 @@ export interface Touch {
   up?: (g: Grab, tap: boolean) => void
   double?: (g: Grab) => void
   wheel?: (d: number, g: Grab) => void
-  /** Desempate cuando varias cosas se solapan: mayor gana. */
+  /** Desempate cuando varias cosas se solapan: mayor gana. A partir de 2 son mandos pequeños, y basta con pasar cerca. */
   priority?: number
 }
 
@@ -42,7 +42,7 @@ export class Hands {
   private caster = new Raycaster()
   private ptr = new Vector2(9, 9)
   private over: { t: Touch; data?: unknown; hit: Intersection | null } | null = null
-  private held: { t: Touch; id: number; sx: number; sy: number; lx: number; ly: number; tap: boolean; hit: Intersection | null; trail: { x: number; y: number; t: number }[]; button: number } | null = null
+  private held: { t: Touch; id: number; sx: number; sy: number; lx: number; ly: number; tap: boolean; t0: number; hit: Intersection | null; trail: { x: number; y: number; t: number }[]; button: number } | null = null
   private dirty = false
   private last = { t: 0, x: 0, y: 0, touch: null as Touch | null }
   private g: Grab
@@ -91,9 +91,22 @@ export class Hands {
     }
     return out.sort((a, b) => (b.t.priority ?? 0) - (a.t.priority ?? 0) || a.d - b.d)
   }
+  /** Un mando pequeño cuenta aunque el puntero le pase rozando: tantea en anillo, de cerca a lejos. */
+  private near() {
+    const w = this.el.clientWidth || 1, h = this.el.clientHeight || 1, small = (t: Touch) => (t.priority ?? 0) >= 2 && !!t.on
+    if (![...this.touches].some((t) => small(t) && (!t.when || t.when()))) return null
+    let got: ReturnType<Hands['hits']>[number] | null = null
+    for (const r of [6, 12]) {
+      for (let i = 0; i < 8 && !got; i++) { const a = (i * Math.PI) / 4; this.caster.setFromCamera(_p.set(this.ptr.x + (Math.cos(a) * r * 2) / w, this.ptr.y + (Math.sin(a) * r * 2) / h), this.cam); got = this.hits(small)[0] ?? null }
+      if (got) break
+    }
+    this.caster.setFromCamera(this.ptr, this.cam)
+    return got
+  }
   private find() {
     if (!this.enabled || Math.abs(this.ptr.x) > 1.2) return this.setOver(null)
-    const h = this.hits()[0]
+    let h: ReturnType<Hands['hits']>[number] | null = this.hits()[0] ?? null
+    if ((h?.t.priority ?? 0) < 2) h = this.near() ?? h
     this.setOver(h ? { t: h.t, data: h.data, hit: h.hit } : null)
   }
   private wheelTarget() { return this.hits((t) => !!t.wheel)[0]?.t }
@@ -119,7 +132,7 @@ export class Hands {
       this.fill(c)
       g.dx = c.clientX - h.lx; g.dy = c.clientY - h.ly; g.tx = c.clientX - h.sx; g.ty = c.clientY - h.sy
       h.lx = c.clientX; h.ly = c.clientY
-      if (Math.hypot(g.tx, g.ty) > 5) h.tap = false
+      if (Math.hypot(g.tx, g.ty) > (performance.now() - h.t0 < 160 ? 12 : 7)) h.tap = false
       g.hit = h.hit
       h.t.move?.(g)
     }
@@ -138,7 +151,7 @@ export class Hands {
     this.el.setPointerCapture(e.pointerId)
     const g = this.g
     g.dx = g.dy = g.tx = g.ty = 0; g.hit = o.hit; g.button = e.button
-    this.held = { t: o.t, id: e.pointerId, sx: e.clientX, sy: e.clientY, lx: e.clientX, ly: e.clientY, tap: true, hit: o.hit, trail: [], button: e.button }
+    this.held = { t: o.t, id: e.pointerId, sx: e.clientX, sy: e.clientY, lx: e.clientX, ly: e.clientY, tap: true, t0: performance.now(), hit: o.hit, trail: [], button: e.button }
     const c = o.t.cursor
     if ((typeof c === 'function' ? c() : c) === 'grab') this.el.style.cursor = 'grabbing'
     o.t.down?.(g, o.data)
@@ -176,5 +189,5 @@ export class Hands {
     return t > 0 ? out.copy(r.origin).addScaledVector(r.direction, t) : null
   }
 }
-const _v = new Vector3()
+const _v = new Vector3(), _p = new Vector2()
 function shown(o: Object3D | null) { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true }

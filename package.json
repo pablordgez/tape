@@ -11,12 +11,12 @@
   "scripts": {
     "dev": "node tools/dev.mjs",
     "build": "tsc --noEmit && electron-vite build",
-    
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "e2e": "node tools/e2e.mjs",
     "assets:fetch": "node workshop/fetch-assets.mjs",
     "assets:build": "blender -b --factory-startup --python workshop/build.py -- tape room bake size=2048 spp=1024 && node workshop/pack.mjs",
+    "assets:sounds": "node workshop/sounds.mjs",
     "package": "pnpm build && electron-builder --dir",
     "dist": "pnpm build && electron-builder --publish never"
   },
@@ -28,6 +28,7 @@
     "@fontsource/bebas-neue": "^5.3.1",
     "@fontsource/courier-prime": "^5.3.1",
     "@fontsource/dseg7-classic": "^5.3.1",
+    "@fontsource/m-plus-rounded-1c": "^5.3.1",
     "@fontsource/monoton": "^5.3.1",
     "@fontsource/nothing-you-could-do": "^5.3.1",
     "@fontsource/permanent-marker": "^5.3.1",

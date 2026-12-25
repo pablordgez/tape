@@ -54,7 +54,7 @@ export class Walkman {
   bind(hands: Hands, place: () => Place, go: (p: Place) => void, foley: Engine['foley'], t: (k: string) => string, key: (k: string, phase: 'down' | 'up') => void) {
     const near = () => place() === 'walkman'
     hands.add({ on: [this.root, this.room.get('headphones')], when: () => !near() && place() !== 'bench' && place() !== 'tv', label: () => t('go.walkman'), hover: (o) => o && foley.play('tick', 0.4), up: (_g, tap) => { if (tap) { foley.play('handle'); go('walkman') } } })
-    for (const k of KEYS) hands.add({ on: this.keys.get(k)!.o, when: near, priority: 3, label: () => t('key.' + k), down: () => { this.pressed.add(k); foley.play('keyDown', 0.6, 1.35); key(k, 'down') }, up: () => { this.pressed.delete(k); key(k, 'up') } })
+    for (const k of KEYS) hands.add({ on: this.keys.get(k)!.o, when: near, priority: 3, label: () => t('key.' + k), down: () => { this.pressed.add(k); foley.play('wmKey'); key(k, 'down') }, up: () => { this.pressed.delete(k); key(k, 'up') } })
     let from = { x: 0, y: 0 }
     hands.add({ on: this.root, when: near, cursor: 'grab', down: () => { from = { ...this.turn } }, drag: (g) => { this.turn.x = from.x + g.tx * 0.006; this.turn.y = Math.max(-0.9, Math.min(0.9, from.y + g.ty * 0.005)) }, double: () => { this.turn = { x: 0, y: 0 } } })
   }
@@ -85,6 +85,6 @@ export class Walkman {
     this.led.emissive.set(0xff2a12); this.led.emissiveIntensity = run ? 3 : 0
     if (hub) { this.room.get('wm_spindleL').rotation.z = hub.l; this.room.get('wm_spindleR').rotation.z = hub.r }
   }
-  openDoor() { this.door.target = 1; this.player.bays.W.open = true; this.engine.foley.play('doorOpen', 0.7, 1.4) }
-  closeDoor() { if (!this.door.target) return; this.door.target = 0; this.player.bays.W.open = false; this.engine.foley.play('doorClose', 0.7, 1.35) }
+  openDoor() { this.door.target = 1; this.player.bays.W.open = true; this.engine.foley.play('doorOpen', 0.7, 1.22) }
+  closeDoor() { if (!this.door.target) return; this.door.target = 0; this.player.bays.W.open = false; this.engine.foley.play('doorClose', 0.7, 1.2) }
 }

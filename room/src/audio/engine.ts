@@ -44,7 +44,7 @@ export class Engine extends Emitter<{ end: ['start' | 'end']; arrived: []; bad: 
   }
 
   async start() {
-    await this.ctx.audioWorklet.addModule(headUrl)
+    await Promise.all([this.ctx.audioWorklet.addModule(headUrl), this.foley.load().catch((e) => console.warn('ruidos', e))])
     this.head = new AudioWorkletNode(this.ctx, 'tape-head', { numberOfInputs: 0, outputChannelCount: [2] })
     this.head.connect(this.bass)
     this.head.port.onmessage = ({ data }: MessageEvent<HeadEvent>) => {

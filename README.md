@@ -51,15 +51,17 @@ room/src/
   world/    escenario, luz por grupos, materiales, cámara, cielo, aire
   tape/     reglas de la cinta, imprenta de carátulas y el objeto 3D
   shelf/  hifi/  tv/  bench/     cada rincón del cuarto
-  audio/    decodificador (worker), cabezal (worklet), ruidos mecánicos sintetizados
+  audio/    decodificador (worker), cabezal (worklet), ruidos mecánicos y ambiente
   house.ts  el ritual: quién tiene cada cinta y qué pasa al tocarla
-  ui/       lo que flota: etiquetas de rotuladora y papel
+  ui/       lo que flota: aparatitos de plástico, primos del Walkman
 shared/     tipos comunes
 workshop/   modelos del cuarto en Python para Blender, y el horneado de la luz
 tools/      capturas, recorrido automático, música de prueba, icono
 ```
 
 **El sonido es una cinta.** El cabezal lee PCM en una posición que avanza a la velocidad del motor. El tono que sube al arrancar, el frenazo de la pausa y el chillido del avance rápido salen de ahí.
+
+**Los ruidos son grabaciones.** Pletinas, cajas, interruptores y papel de verdad, recortados e igualados por `workshop/sounds.mjs`. Cada golpe tiene varias tomas y nunca suena la misma dos veces seguidas.
 
 **La luz está horneada por grupos.** Cycles calcula el rebote de cada lámpara por separado y lo guarda en un canal; la app los mezcla y tiñe en vivo, con sombras directas en tiempo real encima.
 
@@ -70,6 +72,7 @@ Los modelos ya vienen generados. Para cambiarlos hacen falta Blender 5.3 y ffmpe
 ```sh
 pnpm assets:fetch     # materiales CC0 de Poly Haven
 pnpm assets:build     # modela, hornea y empaqueta (con `blender` en el PATH)
+pnpm assets:sounds    # descarga, recorta e iguala los ruidos
 ```
 
 ## Pruebas
@@ -84,4 +87,4 @@ pnpm build && pnpm e2e         # recorrido completo con ratón y teclado, fuera 
 
 ## Créditos
 
-Planta, flexo, maderas, pared, suelo y telas: [Poly Haven](https://polyhaven.com) (CC0). Tipografías de Fontsource (OFL). Carátulas opcionales: MusicBrainz y Cover Art Archive. Todo lo demás, incluidas la música de bienvenida y los ruidos mecánicos, se genera con el código de este repositorio.
+Planta, flexo, maderas, pared, suelo y telas: [Poly Haven](https://polyhaven.com) (CC0). Tipografías de Fontsource (OFL). Ruidos y ambientes: grabaciones CC0 de Freesound, con sus autores en [CREDITOS.md](room/public/snd/CREDITOS.md). Carátulas opcionales: MusicBrainz y Cover Art Archive. Todo lo demás, incluida la música de bienvenida, se genera con el código de este repositorio.

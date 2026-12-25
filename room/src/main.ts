@@ -14,7 +14,7 @@ import { Shelf } from './shelf/shelf'
 import { loadTapeModel } from './tape/object'
 import { CHANNELS, Television } from './tv/tv'
 import { Craft } from './ui/craft'
-import { h } from './ui/dom'
+import { cap, forgive, h } from './ui/dom'
 import { Hud } from './ui/hud'
 import { plural, setLang, t } from './ui/i18n'
 import { keyboard } from './ui/keys'
@@ -37,7 +37,7 @@ async function boot() {
   const set = lib.set.bind(lib), cfg = () => lib.settings.value
   setLang(cfg().lang)
 
-  const lighting = new Lighting(light), canvasEl = document.querySelector<HTMLCanvasElement>('#room')!, ui = document.querySelector('#ui')!
+  const lighting = new Lighting(light), canvasEl = document.querySelector<HTMLCanvasElement>('#room')!, ui = document.querySelector<HTMLElement>('#ui')!
   const stage = new Stage(canvasEl, lighting), win = new Window(lighting), air = new Air(lighting), hands = new Hands(canvasEl, stage.rig.camera)
   const engine = new Engine()
   await engine.start()
@@ -92,6 +92,7 @@ async function boot() {
   const leave = async () => { mixer.close(); craft.close(); await bench.leave() }
   const hud = new Hud(house, lib, player, engine, { settings: () => manual.open(), editMix, decorate, newMix, addMusic: () => void music(), record: () => record(), tv: (d) => { tv.tune(tv.channel + d); set({ channel: tv.channel }) }, zoom: () => tv.onZoom?.(), channel: () => `${tv.channel + 1} · ${t('viz.' + CHANNELS[tv.channel])}` })
   ui.append(hud.root, craft.root, mixer.root, manual.root)
+  forgive(ui)
   mixer.onDecor = () => { mixer.close(); craft.open(); bench.see('card') }
   mixer.onClose = craft.onClose = () => void leave()
   craft.onSongs = () => { const i = bench.item; if (i) { craft.close(); bench.see('all'); mixer.open(i.obj.tape.id) } }
@@ -200,7 +201,7 @@ async function boot() {
 
   // ————— primer día —————
   if (!cfg().welcomed) {
-    const hello = h('div', { class: 'hello' }, h('p', null, t('hello.1')), h('p', null, t('hello.2')), h('div', null, h('button', { class: 'dymo orange big', onclick: () => { bye(); house.go('shelf'); const w = lib.tapes.find((x) => x.album?.id === 'welcome'); if (w) setTimeout(() => void house.take(w.id), 1300) } }, t('hello.go')), h('button', { class: 'text', onclick: () => bye() }, t('hello.skip'))))
+    const hello = h('div', { class: 'hello shell', 'data-snap': '' }, h('p', null, t('hello.1')), h('p', null, t('hello.2')), h('div', null, cap(t('hello.go'), () => { bye(); house.go('shelf'); const w = lib.tapes.find((x) => x.album?.id === 'welcome'); if (w) setTimeout(() => void house.take(w.id), 1300) }, { tone: 'orange' }), cap(t('hello.skip'), () => bye())))
     const bye = () => { hello.remove(); set({ welcomed: true }) }
     hud.root.append(hello)
     house.place.on(bye)
@@ -212,6 +213,8 @@ async function boot() {
   const fit = () => stage.resize(innerWidth, innerHeight)
   addEventListener('resize', fit)
   fit()
+  fixtures.update(0); lighting.update(0); win.update(0, 0); air.update(0, 0, stage.height); stage.rig.update(0, 0, innerWidth / innerHeight)
+  await stage.warm()
   addEventListener('pointermove', (e) => { stage.rig.pointer((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2); engine.foley.pan = (e.clientX / innerWidth) * 2 - 1 })
 
   let last = performance.now(), motor = 0, skip = false
@@ -255,7 +258,8 @@ async function boot() {
   // minimizada no hay fotogramas, pero la cinta sigue corriendo y hay que darle la vuelta a tiempo
   setInterval(() => { const now = performance.now(); if (now - last > 400) { last = now; beat(0.05) } }, 200)
   canvasEl.classList.add('lit')
+  document.querySelector('#boot')?.classList.add('done')
   Object.assign(window, { __tape: { stage, lighting, room, win, VIEWS, ticker, house, lib, shelf, player, hifi, tv, engine, bench, mixer, craft, manual, hud, walkman, hands, set } })
 }
 
-boot().catch((e) => { console.error(e); document.querySelector('#ui')!.append(h('p', { style: 'position:absolute;inset:auto 0 45%;text-align:center;color:#efe6d2' }, `${e.message ?? e}`)) })
+boot().catch((e) => { console.error(e); document.querySelector('#boot')?.remove(); document.querySelector('#ui')!.append(h('p', { style: 'position:absolute;inset:auto 0 45%;text-align:center;color:#efe6d2' }, `${e.message ?? e}`)) })

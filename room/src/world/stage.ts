@@ -103,6 +103,23 @@ export class Stage {
     this.composer.setSize(w, h)
   }
 
+  /**
+   * Prepara todos los materiales a la vez y sin bloquear. El primer arranque en un equipo no tiene nada en la
+   * caché de la gráfica, y compilarlos de uno en uno al dibujar dejaba la ventana parada medio minuto.
+   */
+  async warm() {
+    // unos reflejos vacíos bastan para que cada material se compile ya en su forma definitiva
+    const rt = this.pmrem.fromCubemap(this.cube.texture)
+    this.scene.environment = rt.texture
+    this.envRT = rt
+    this.behind.group.visible = true
+    this.gl.setRenderTarget(this.composer.inputBuffer)
+    const ready = this.gl.compileAsync(this.scene, this.rig.camera)
+    this.gl.setRenderTarget(null)
+    this.behind.group.visible = false
+    await Promise.race([ready, new Promise((r) => setTimeout(r, 20000))])
+  }
+
   /** Reflejos del propio cuarto: se rehacen cuando cambia la luz, no en cada fotograma. */
   private refreshEnv(dt: number) {
     this.envAge += dt

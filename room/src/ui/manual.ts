@@ -4,7 +4,7 @@ import type { Engine } from '../audio/engine'
 import { api, type Library } from '../data/library'
 import type { House } from '../house'
 import { HOURS } from '../world/fixtures'
-import { fill, h, icon } from './dom'
+import { cap, fader, h, icon, patch, pic } from './dom'
 import { plural, t } from './i18n'
 import { ACTIONS, keyOf, prettyKey } from './keys'
 
@@ -20,7 +20,7 @@ export class Manual {
   private listening: string | null = null
 
   constructor(private lib: Library, private engine: Engine, private house: House, private addMusic: () => void) {
-    lib.settings.on(() => { if (this.on && !this.root.querySelector('input[type=range]:active')) this.draw() })
+    lib.settings.on(() => { if (this.on) this.draw() })
     lib.changed.on(() => { if (this.on) this.draw() })
     navigator.mediaDevices?.addEventListener('devicechange', () => void this.devices())
   }
@@ -38,44 +38,40 @@ export class Manual {
   close() { if (!this.on) return; this.root.classList.remove('on'); this.listening = null; this.house.foley.play('paper', 0.6); this.back?.focus?.() }
 
   private draw() {
-    const keep = this.root.querySelector('.page')?.scrollTop ?? 0, foc = (document.activeElement as HTMLElement)?.dataset?.f
-    fill(this.root, h('div', { class: 'manual paper', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('man.title') },
-      h('header', null, h('h1', null, 'TAPE'), h('p', null, t('man.title')), h('button', { class: 'close', 'aria-label': t('man.close'), onclick: () => this.close() }, icon('close', 20))),
-      h('div', { class: 'tabs', role: 'tablist' }, PAGES.map((p) => h('button', { role: 'tab', 'aria-selected': String(p === this.page), 'data-f': 'tab' + p, onclick: () => { this.page = p; this.house.foley.play('paper', 0.4); this.draw() } }, t('man.' + p)))),
-      h('div', { class: 'page', role: 'tabpanel' }, this[this.page]())))
-    const pg = this.root.querySelector('.page')
-    if (pg) pg.scrollTop = keep
-    if (foc) (this.root.querySelector(`[data-f="${foc}"]`) as HTMLElement | null)?.focus()
+    patch(this.root, h('div', { class: 'manual shell', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('man.title') },
+      h('header', null, h('h1', null, t('man.title')), h('button', { class: 'close', 'aria-label': t('man.close'), onclick: () => this.close() }, icon('close', 22))),
+      h('div', { class: 'tabs', role: 'tablist', 'data-snap': '' }, PAGES.map((p) => h('button', { role: 'tab', 'aria-selected': String(p === this.page), 'data-k': p, onclick: () => { this.page = p; this.house.foley.play('paper', 0.4); this.draw() } }, pic(p, 28), t('man.' + p)))),
+      h('div', { class: 'page', role: 'tabpanel', 'data-k': 'page-' + this.page, 'data-snap': '' }, this[this.page]())))
   }
 
   // ————— piezas —————
   private get s() { return this.lib.settings.value }
   private set = (p: Partial<Settings>) => this.lib.set(p)
-  private row(label: string, ctl: Node, note?: string) { return h('div', { class: 'row' }, h('div', { class: 'lab' }, label, note ? h('small', null, note) : null), ctl) }
+  private row(label: string, ctl: Node, note?: string) { return h('div', { class: 'row', 'data-k': label }, h('div', { class: 'lab' }, label, note ? h('small', null, note) : null), ctl) }
   private seg<T extends string | number | boolean>(key: string, vals: readonly T[], cur: T, label: (v: T) => string, set: (v: T) => void) {
-    return h('div', { class: 'seg', role: 'radiogroup' }, vals.map((v) => h('button', { role: 'radio', 'aria-checked': String(v === cur), class: v === cur ? 'on' : '', 'data-f': key + v, onclick: () => { this.house.foley.play('lever', 0.6); set(v) } }, label(v))))
+    return h('div', { class: 'seg', role: 'radiogroup' }, vals.map((v) => h('button', { role: 'radio', 'aria-checked': String(v === cur), class: v === cur ? 'on' : '', 'data-k': key + v, onclick: () => { this.house.foley.play('lever', 0.6); set(v) } }, label(v))))
   }
   private slide(key: keyof Settings, lo = 0, hi = 1) {
-    return h('input', { type: 'range', min: String(lo), max: String(hi), step: '0.01', value: String(this.s[key]), 'data-f': key, 'aria-label': key, oninput: (e: Event) => this.set({ [key]: Number((e.target as HTMLInputElement).value) }) })
+    return fader({ min: String(lo), max: String(hi), step: '0.01', value: String(this.s[key]), 'data-k': key, 'aria-label': key, oninput: (e: Event) => this.set({ [key]: Number((e.target as HTMLInputElement).value) }) })
   }
-  private toggle(key: keyof Settings) { const on = !!this.s[key]; return h('button', { class: `switch ${on ? 'on' : ''}`, role: 'switch', 'aria-checked': String(on), 'data-f': key, onclick: () => { this.house.foley.play('lever', 0.6); this.set({ [key]: !on }) } }, h('i')) }
+  private toggle(key: keyof Settings) { const on = !!this.s[key]; return h('button', { class: `switch ${on ? 'on' : ''}`, role: 'switch', 'aria-checked': String(on), 'data-k': key, onclick: () => { this.house.foley.play('lever', 0.6); this.set({ [key]: !on }) } }, h('i')) }
 
   // ————— páginas —————
   private music() {
     return [
       h('h2', null, t('man.folders')),
-      this.lib.folders.length ? h('ul', { class: 'folders' }, this.lib.folders.map((f) => h('li', null, h('span', { title: f.path }, f.path), h('small', null, f.missing ? t('man.offline') : plural(f.tracks, 'song', 'songs')), h('button', { class: 'text', onclick: async () => { this.lib.take(await api().removeFolder(f.path)) } }, t('man.remove'))))) : h('p', null, t('box.empty')),
-      h('div', { class: 'btns' }, h('button', { class: 'dymo orange', onclick: () => this.addMusic() }, t('man.add')), this.lib.folders.length ? h('button', { class: 'dymo black', onclick: async () => { this.lib.take(await api().rescan()) } }, t('man.rescan')) : null),
+      this.lib.folders.length ? h('ul', { class: 'folders' }, this.lib.folders.map((f) => h('li', null, h('span', { title: f.path }, f.path), h('small', null, f.missing ? t('man.offline') : plural(f.tracks, 'song', 'songs')), cap(t('man.remove'), async () => { this.lib.take(await api().removeFolder(f.path)) }, { class: 'small' })))) : h('p', null, t('box.empty')),
+      h('div', { class: 'btns' }, cap(t('man.add'), () => this.addMusic(), { tone: 'orange' }), this.lib.folders.length ? cap(t('man.rescan'), async () => { this.lib.take(await api().rescan()) }) : null),
       h('p', { class: 'fine' }, t('man.readonly')),
       this.row(t('man.online'), this.toggle('online'), t('man.online.d')),
-      this.row(t('man.welcome'), h('button', { class: `switch ${this.s.welcome ? 'on' : ''}`, role: 'switch', 'aria-checked': String(this.s.welcome), 'data-f': 'welcome', onclick: async () => { await api().saveSettings({ welcome: !this.s.welcome }); this.set({ welcome: !this.s.welcome }); setTimeout(async () => this.lib.take(await api().load()), 600) } }, h('i'))),
+      this.row(t('man.welcome'), h('button', { class: `switch ${this.s.welcome ? 'on' : ''}`, role: 'switch', 'aria-checked': String(this.s.welcome), 'data-k': 'welcome', onclick: async () => { await api().saveSettings({ welcome: !this.s.welcome }); this.set({ welcome: !this.s.welcome }); setTimeout(async () => this.lib.take(await api().load()), 600) } }, h('i'))),
       this.row(t('man.lang'), this.seg('lang', ['auto', 'es', 'en'] as const, this.s.lang, (v) => ({ auto: t('man.auto'), es: 'Español', en: 'English' })[v], (lang) => this.set({ lang })))
     ]
   }
   private sound() {
     const s = this.s
     return [
-      this.row(t('man.output'), h('select', { 'data-f': 'out', 'aria-label': t('man.output'), onchange: (e: Event) => this.set({ output: (e.target as HTMLSelectElement).value }) }, h('option', { value: 'default', selected: s.output === 'default' }, t('man.default')), this.outs.filter((o) => o.id !== 'default').map((o) => h('option', { value: o.id, selected: o.id === s.output }, o.label || o.id.slice(0, 8))))),
+      this.row(t('man.output'), h('select', { 'data-k': 'out', 'aria-label': t('man.output'), onchange: (e: Event) => this.set({ output: (e.target as HTMLSelectElement).value }) }, h('option', { value: 'default', selected: s.output === 'default' }, t('man.default')), this.outs.filter((o) => o.id !== 'default').map((o) => h('option', { value: o.id, selected: o.id === s.output }, o.label || o.id.slice(0, 8))))),
       this.row(t('knob.volume'), this.slide('volume')), this.row(t('knob.bass'), this.slide('bass', -1)), this.row(t('knob.treble'), this.slide('treble', -1)), this.row(t('knob.balance'), this.slide('balance', -1)),
       this.row(t('man.tape'), this.toggle('tapeSound'), t('man.tape.d')),
       s.tapeSound ? [this.row(t('man.type'), this.seg('type', [1, 2, 4] as const, s.tapeType, (v) => ({ 1: 'I', 2: 'II', 4: 'IV' })[v], (tapeType) => this.set({ tapeType }))), this.row(t('man.hiss'), this.slide('hiss')), this.row(t('man.wow'), this.slide('wow')), this.row(t('man.sat'), this.slide('saturation'))] : null,
@@ -90,7 +86,7 @@ export class Manual {
     return [
       this.row(t('man.hour'), this.seg('hour', ['auto', 'dawn', 'day', 'dusk', 'night'] as const, hour as 'auto', (v) => t('hour.' + v), (v) => this.set({ hour: v === 'auto' ? 'auto' : HOURS[v as keyof typeof HOURS] }))),
       this.row(t('lamp'), this.toggle('lamp')), this.row(t('rack.light'), this.toggle('rack')), this.row(t('man.ambient'), this.slide('ambient')), this.row(t('blinds'), this.slide('blinds')),
-      this.row(t('man.wall'), h('div', { class: 'swatches' }, WALLS.map((c) => h('button', { style: `--c:${c}`, class: c === s.wall ? 'on' : '', 'aria-label': c, 'aria-pressed': String(c === s.wall), 'data-f': c, onclick: () => this.set({ wall: c }) })), h('input', { type: 'color', value: s.wall, 'aria-label': t('man.wall'), oninput: (e: Event) => this.set({ wall: (e.target as HTMLInputElement).value }) }))),
+      this.row(t('man.wall'), h('div', { class: 'swatches' }, WALLS.map((c) => h('button', { style: `--c:${c}`, class: c === s.wall ? 'on' : '', 'aria-label': c, 'aria-pressed': String(c === s.wall), 'data-k': c, onclick: () => this.set({ wall: c }) })), h('input', { type: 'color', value: s.wall, 'aria-label': t('man.wall'), oninput: (e: Event) => this.set({ wall: (e.target as HTMLInputElement).value }) }))),
       this.row(t('man.gear'), this.seg('gear', ['silver', 'black', 'champagne'] as const, s.gear, (v) => t('gear.' + v), (gear) => this.set({ gear }))),
       this.row(t('man.ritual'), this.seg('ritual', ['full', 'quick'] as const, s.ritual, (v) => t('ritual.' + v), (ritual) => this.set({ ritual })))
     ]
@@ -105,8 +101,8 @@ export class Manual {
   private keys() {
     return [
       h('p', null, t('k.arrows')), h('p', { class: 'fine' }, t('man.keyhint')),
-      h('div', { class: 'keys' }, ACTIONS.map((a) => h('button', { 'data-f': 'k' + a, class: this.listening === a ? 'wait' : '', onclick: () => { this.listening = a; this.draw() } }, h('span', null, t('k.' + a)), h('kbd', null, this.listening === a ? t('man.presskey') : prettyKey(keyOf(a, this.s.keys)))))),
-      h('button', { class: 'text', onclick: () => this.set({ keys: {} }) }, t('man.keysreset'))
+      h('div', { class: 'keys' }, ACTIONS.map((a) => h('button', { 'data-k': 'k' + a, class: this.listening === a ? 'wait' : '', onclick: () => { this.listening = a; this.draw() } }, h('span', null, t('k.' + a)), h('kbd', null, this.listening === a ? t('man.presskey') : prettyKey(keyOf(a, this.s.keys)))))),
+      cap(t('man.keysreset'), () => this.set({ keys: {} }), { class: 'small' })
     ]
   }
   /** Devuelve cierto si la tecla era para el manual. */

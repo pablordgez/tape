@@ -333,7 +333,7 @@ export class Bench {
     const L = this.live, s = this.surface
     this.down = false
     this.live = null
-    this.house.foley.setSqueak(0)
+    this.house.foley.setStroke(0)
     if (!L || !s) return
     const p = L.piece
     if (p.kind === 'ink') this.apply((l) => ({ ...l, pieces: { ...l.pieces, [s]: [...(l.pieces[s] ?? []), p] } }), s)
@@ -354,7 +354,7 @@ export class Bench {
       this.marker.scale.set(r, 0.62, r)
     }
     if (this.dirty) { this.dirty = false; const s = this.surface; if (s && this.item) this.item.obj.sheet(s).tex.needsUpdate = true }
-    if (this.live?.piece.kind === 'ink') this.house.foley.setSqueak(this.speed, tool === 'marker' ? 2400 : tool === 'pen' ? 4200 : 1500)
+    if (this.live?.piece.kind === 'ink') this.house.foley.setStroke(this.speed, tool === 'pen' || tool === 'chalk' ? tool : 'marker')
     this.speed *= Math.exp(-dt * 12)
     this.shadowPiece(near && !ink && tool !== 'hand' && !this.down)
   }
