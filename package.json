@@ -1,10 +1,14 @@
 {
   "name": "tape",
-  "version": "2.0.0-alpha.1",
+  "version": "2.0.0",
   "private": true,
-  "description": "Un cuarto con tus cintas: tu música local convertida en casetes que se cogen, se abren y se ponen.",
-  "author": "Tape",
-  "license": "UNLICENSED",
+  "description": "Your local music as cassettes in a 3D room",
+  "author": "Pablo Rodríguez",
+  "license": "MIT",
+  "repository": "github:pablordgez/tape",
+  "engines": {
+    "node": ">=22.13"
+  },
   "type": "module",
   "main": "./out/main/main.js",
   "packageManager": "pnpm@11.7.0",
@@ -18,7 +22,8 @@
     "assets:build": "blender -b --factory-startup --python workshop/build.py -- tape room bake size=2048 spp=1024 && node workshop/pack.mjs",
     "assets:sounds": "node workshop/sounds.mjs",
     "package": "pnpm build && electron-builder --dir",
-    "dist": "pnpm build && electron-builder --publish never"
+    "dist": "pnpm build && electron-builder --publish never",
+    "notices": "node tools/notices.mjs"
   },
   "dependencies": {
     "@fontsource-variable/archivo": "^5.3.1",

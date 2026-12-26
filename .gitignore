@@ -1,13 +1,26 @@
 node_modules/
 out/
 release/
-.work/
-workshop/src-assets/
-workshop/__pycache__/
 *.log
 *.tsbuildinfo
 
-# restos locales de la versión anterior (viven en master)
+# trabajo local: perfiles de prueba, capturas, música inventada
+.work/
+workshop/src-assets/
+__pycache__/
+
+# secretos y ajustes de cada cual
+.env
+.env.*
+.claude/
+.vscode/
+.idea/
+
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# restos de la versión anterior
 /.artifacts/
 /.agent_specs/
 /.test-*/

@@ -1,7 +1,7 @@
 /** Búsqueda opcional de carátulas (MusicBrainz + Cover Art Archive). Nada sale de aquí sin permiso explícito. */
 import type { ArtCandidate } from '../shared/types'
 
-const UA = { 'User-Agent': 'Tape/2.0 (reproductor local; https://github.com)' }
+const UA = { 'User-Agent': 'Tape/2.0 (reproductor local; https://github.com/pablordgez/tape)' }
 let last = 0
 /** MusicBrainz pide como mucho una petición por segundo. */
 async function polite(url: string) {

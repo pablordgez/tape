@@ -1,90 +1,99 @@
 # Tape
 
-Un cuarto con tus cintas. Tape convierte tu música local en casetes que se cogen de la estantería, se abren, se meten en la pletina y suenan.
+A music player for Windows that turns your local albums into cassettes in a 3D room. Pick a tape from the shelf, open the case, put it in the deck and press play.
 
-No hay pantallas ni menús principales: hay **una sola habitación en 3D** y una cámara que se mueve por ella. La cinta que sacas de la balda es el mismo objeto que luego gira tras el cristal de la pletina.
+**[Download the latest version](https://github.com/pablordgez/tape/releases/latest)**
 
-## Ponerlo en marcha
+![The room: a cassette shelf on the wall, a double deck with speakers, a TV and a desk by the window](docs/screenshots/room.jpg)
 
-Necesitas Node 22.13 o posterior y pnpm 11.
+There is no track table or main menu. You move around a single room, and the tape you take from the shelf is the same one that turns behind the deck's glass. Tape works offline and only reads your music files: it never moves, changes or deletes them.
+
+## Install
+
+Download one of these from the [releases page](https://github.com/pablordgez/tape/releases/latest):
+
+- **Tape-Setup**: installs Tape on your computer.
+- **Tape-Portable**: a single file that runs without installing. It takes longer to open, because it unpacks itself every time.
+
+The files are not signed, so Windows may show a SmartScreen warning. Choose **More info → Run anyway** to continue.
+
+The interface is in English or Spanish, following your system language. You can change it in the settings.
+
+## Getting started
+
+1. Click the shoebox on the left of the desk and choose your music folder, or drop a folder onto the window. Until then, there is a welcome tape to try.
+2. On the shelf, click a tape to pick it up, or double-click to play it straight away.
+3. Click the case to open it, then click the cassette to take it out.
+4. Drag the cassette to the deck, or click the deck, and press **PLAY**.
+
+Tape reads MP3, AAC/M4A, Ogg Vorbis, Opus, FLAC, ALAC, WAV and AIFF. Each album goes on the shortest cassette that fits it, from C-46 to C-120, or on several. Songs are never split.
+
+## Around the room
+
+**Shelf:** type to search, sort by artist, title, year or colour, and drag to slide along.
+
+![The shelf full of cassettes, with the search box and sorting options](docs/screenshots/shelf.jpg)
+
+**In your hand:** drag to turn the case around. The J-card lists the songs on each side, and you can choose one from the list.
+
+![An open case with the J-card on the left and the cassette on the right](docs/screenshots/case.jpg)
+
+**Deck:** the keys, switches and knobs all work. Hold fast-forward while playing to hear the tape rush past. To make a mixtape, put the original in A and a blank tape in B, and press **REC**. No audio files are copied.
+
+![The double cassette deck playing a tape, with VU meters and a volume knob](docs/screenshots/deck.jpg)
+
+**Desk:** decorate the J-card and labels with markers, stickers, a label maker, photos and washi tape. Mixtapes start here too.
+
+![A J-card on the cutting mat, decorated with stickers and an embossed label](docs/screenshots/desk.jpg)
+
+**TV:** six channels that draw whatever is playing.
+
+![An old television showing an oscilloscope](docs/screenshots/tv.jpg)
+
+There is also a Walkman, where you turn the tape over yourself, and a mini mode that stays on top of other windows. The lamps, blinds and clock change the light in the room.
+
+### Deck switches
+
+| Switch | What it does |
+| --- | --- |
+| Tape type | I, II or IV: from more hiss and softer treble to the cleanest sound. Only applies when Monitor is set to TAPE. |
+| Reverse | At the end of a side: 1 stops, 2 continues on side B, ∞ keeps going round. |
+| Monitor | CLEAN plays the file as it is. TAPE adds the sound of a cassette. |
+| Dubbing | Recording speed: normal or high. |
+
+### Keyboard
+
+| Key | Action |
+| --- | --- |
+| `1`–`6` | Go to the room, shelf, deck, Walkman, TV or desk |
+| Arrows, `Enter` | Choose a tape on the shelf, pick it up, play it |
+| `Space` | Play or pause |
+| `,` `.` | Previous or next song |
+| `F` | Turn the tape over |
+| `O` / `E` | Open the case / the deck door |
+| `D` | Take the tape to the desk |
+| `M` | Mini mode |
+| `Esc` | Go back one step |
+
+Some of these can be changed in the settings.
+
+## Privacy
+
+There are no accounts and no tracking. Tape connects to the internet only if you turn on online covers and search for one: it then sends the artist and album title to MusicBrainz. Your library, mixtapes and decorations are stored in `%APPDATA%\Tape Room`.
+
+## Run it from source
+
+You need [Node.js](https://nodejs.org/) 22.13 or newer and [pnpm](https://pnpm.io/) 11.
 
 ```sh
+git clone https://github.com/pablordgez/tape.git
+cd tape
 pnpm install
-node node_modules/electron/install.js   # solo si pnpm no descargó Electron
 pnpm dev
 ```
 
-`pnpm package` deja la aplicación en `release/room/win-unpacked` y `pnpm dist` crea el instalador (sin firmar).
+`pnpm test` runs the tests and `pnpm dist` builds the Windows files. Tape is built with Electron, TypeScript and three.js. It has only been tested on Windows. See [docs/development.md](docs/development.md) for how it works and how to rebuild the room.
 
-Los datos viven en `%APPDATA%/Tape Room`, aparte de los de la versión anterior. Tape **solo lee** tus archivos de música.
+## License
 
-## Qué se puede hacer
-
-| Sitio | |
-|---|---|
-| **Caja de zapatos** | Clic, o suelta una carpeta en la ventana, para añadir música. |
-| **Estantería** | Arrastra para deslizar las baldas, escribe para buscar, clic para coger, doble clic para ponerla del tirón. |
-| **En la mano** | Arrastra para girarla, clic para abrir la caja, clic en el casete para sacarlo. Gira un eje y rebobinas con un lápiz. |
-| **Pletina doble** | Arrastra el casete hasta la puerta, o haz clic en el aparato con él en la mano. Si eliges una canción de la otra cara, la cinta sale, gira y vuelve a entrar. La rueda del volumen se gira por el borde; las pequeñas se deslizan arriba y abajo; todas admiten la rueda del ratón y, con un clic, abren un panel. Teclas, palancas y mandos son de verdad: mantén FF mientras suena y oirás pasar la cinta. |
-| **Grabar** | Original en la A, mixtape en la B y REC. Solo se guardan canciones enteras y no se copia ningún archivo. |
-| **Walkman** | Va por su cuenta y al acabar la cara te toca a ti darle la vuelta. |
-| **Tele** | Seis canales que dibujan lo que suena. Doble clic en la pantalla para pegarte a ella. |
-| **Mesa** | Cintas vírgenes, rotuladores, pegatinas, rotuladora, fotos y cinta adhesiva sobre la carátula y las etiquetas. |
-| **Flexo, aplique, persiana, reloj** | Cambian la luz del cuarto. La ventana sigue la hora real salvo que digas otra cosa. |
-| **Manual** (naranja, sobre el tablero) | Carpetas, sonido, pintura, acabado de los aparatos, calidad, accesibilidad y teclado. |
-
-Cada cinta recuerda dónde se quedó bobinada. Las duraciones son las de verdad (C-46 a C-120): un disco va a la cinta más corta que lo admite, o a varias, y nunca se parte una canción.
-
-### Teclado
-
-`1`–`6` van a cada sitio. En la estantería, las flechas eligen, `Intro` coge y otro `Intro` pone. `Espacio` reproduce o pausa, `,` y `.` cambian de canción, `F` da la vuelta, `E` abre la pletina, `O` abre la caja, `D` lleva a la mesa, `M` pasa al modo mini y `Esc` deshace el último paso. Casi todas se pueden cambiar en el manual.
-
-## Formatos
-
-MP3, AAC/M4A, Ogg Vorbis, Opus, FLAC, WAV, AIFF y ALAC. Con el monitor en CLEAN y si la frecuencia de muestreo coincide con la de la salida, el cabezal entrega las muestras de la fuente sin tocarlas; el volumen y los tonos se aplican después.
-
-## Cómo está hecho
-
-```
-desktop/    Electron: ventana, protocolo tape://, escaneo en un hilo aparte, SQLite
-room/src/
-  world/    escenario, luz por grupos, materiales, cámara, cielo, aire
-  tape/     reglas de la cinta, imprenta de carátulas y el objeto 3D
-  shelf/  hifi/  tv/  bench/     cada rincón del cuarto
-  audio/    decodificador (worker), cabezal (worklet), ruidos mecánicos y ambiente
-  house.ts  el ritual: quién tiene cada cinta y qué pasa al tocarla
-  ui/       lo que flota: aparatitos de plástico, primos del Walkman
-shared/     tipos comunes
-workshop/   modelos del cuarto en Python para Blender, y el horneado de la luz
-tools/      capturas, recorrido automático, música de prueba, icono
-```
-
-**El sonido es una cinta.** El cabezal lee PCM en una posición que avanza a la velocidad del motor. El tono que sube al arrancar, el frenazo de la pausa y el chillido del avance rápido salen de ahí.
-
-**Los ruidos son grabaciones.** Pletinas, cajas, interruptores y papel de verdad, recortados e igualados por `workshop/sounds.mjs`. Cada golpe tiene varias tomas y nunca suena la misma dos veces seguidas.
-
-**La luz está horneada por grupos.** Cycles calcula el rebote de cada lámpara por separado y lo guarda en un canal; la app los mezcla y tiñe en vivo, con sombras directas en tiempo real encima.
-
-### Rehacer el cuarto
-
-Los modelos ya vienen generados. Para cambiarlos hacen falta Blender 5.3 y ffmpeg:
-
-```sh
-pnpm assets:fetch     # materiales CC0 de Poly Haven
-pnpm assets:build     # modela, hornea y empaqueta (con `blender` en el PATH)
-pnpm assets:sounds    # descarga, recorta e iguala los ruidos
-```
-
-## Pruebas
-
-```sh
-pnpm test                      # reglas, agrupado, base de datos, decodificadores y cabezal
-node tools/make-library.mjs    # música y carátulas inventadas en .work/musica (necesita ffmpeg)
-pnpm build && pnpm e2e         # recorrido completo con ratón y teclado, fuera de pantalla y sin sonido
-```
-
-`TAPE_EXE=ruta/a/Tape.exe pnpm e2e` hace el mismo recorrido sobre la aplicación empaquetada.
-
-## Créditos
-
-Planta, flexo, maderas, pared, suelo y telas: [Poly Haven](https://polyhaven.com) (CC0). Tipografías de Fontsource (OFL). Ruidos y ambientes: grabaciones CC0 de Freesound, con sus autores en [CREDITOS.md](room/public/snd/CREDITOS.md). Carátulas opcionales: MusicBrainz y Cover Art Archive. Todo lo demás, incluida la música de bienvenida, se genera con el código de este repositorio.
+[MIT](LICENSE). The room uses CC0 materials and models from [Poly Haven](https://polyhaven.com) and CC0 recordings from Freesound, [credited here](room/public/snd/CREDITOS.md). Bundled libraries and fonts keep their own licenses, listed in [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt).

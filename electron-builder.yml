@@ -1,5 +1,6 @@
 appId: app.tape.room
 productName: Tape
+copyright: Copyright © 2026 Pablo Rodríguez
 directories:
   output: release/room
 files:
@@ -7,12 +8,18 @@ files:
   - package.json
   # todo va empaquetado en out/: las dependencias no hacen falta en ejecución
   - '!node_modules/**'
+extraFiles:
+  - LICENSE
+  - THIRD_PARTY_NOTICES.txt
 icon: room/public/icon.png
 win:
-  target: nsis
+  target: [nsis, portable]
 nsis:
   oneClick: false
   allowToChangeInstallationDirectory: true
+  artifactName: Tape-Setup-${version}.${ext}
+portable:
+  artifactName: Tape-Portable-${version}.${ext}
 mac:
   target: dmg
   category: public.app-category.music
