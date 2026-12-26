@@ -25,9 +25,9 @@ Los datos viven en `%APPDATA%/Tape Room`, aparte de los de la versión anterior.
 | **Caja de zapatos** | Clic, o suelta una carpeta en la ventana, para añadir música. |
 | **Estantería** | Arrastra para deslizar las baldas, escribe para buscar, clic para coger, doble clic para ponerla del tirón. |
 | **En la mano** | Arrastra para girarla, clic para abrir la caja, clic en el casete para sacarlo. Gira un eje y rebobinas con un lápiz. |
-| **Pletina doble** | Arrastra el casete hasta la puerta. Teclas, palancas y mandos son de verdad: mantén FF mientras suena y oirás pasar la cinta. |
+| **Pletina doble** | Arrastra el casete hasta la puerta, o haz clic en el aparato con él en la mano. Si eliges una canción de la otra cara, la cinta sale, gira y vuelve a entrar. La rueda del volumen se gira por el borde; las pequeñas se deslizan arriba y abajo; todas admiten la rueda del ratón y, con un clic, abren un panel. Teclas, palancas y mandos son de verdad: mantén FF mientras suena y oirás pasar la cinta. |
 | **Grabar** | Original en la A, mixtape en la B y REC. Solo se guardan canciones enteras y no se copia ningún archivo. |
-| **Walkman** | Va por su cuenta y no da la vuelta solo: al acabar la cara, te toca a ti. |
+| **Walkman** | Va por su cuenta y al acabar la cara te toca a ti darle la vuelta. |
 | **Tele** | Seis canales que dibujan lo que suena. Doble clic en la pantalla para pegarte a ella. |
 | **Mesa** | Cintas vírgenes, rotuladores, pegatinas, rotuladora, fotos y cinta adhesiva sobre la carátula y las etiquetas. |
 | **Flexo, aplique, persiana, reloj** | Cambian la luz del cuarto. La ventana sigue la hora real salvo que digas otra cosa. |

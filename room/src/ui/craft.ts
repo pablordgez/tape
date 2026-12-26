@@ -30,7 +30,8 @@ export class Craft {
   }
   get on() { return this.root.classList.contains('on') }
   open() { this.found = null; this.root.classList.add('on'); this.draw() }
-  close() { this.root.classList.remove('on') }
+  /** La bandeja se recoge también: si no, se queda invisible encima de la botonera y se traga los clics. */
+  close() { for (const e of [this.root, this.tray, this.design]) e.classList.remove('on') }
 
   draw() {
     if (!this.on || !this.bench.item) return

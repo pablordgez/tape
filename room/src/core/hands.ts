@@ -35,6 +35,10 @@ export interface Touch {
   wheel?: (d: number, g: Grab) => void
   /** Desempate cuando varias cosas se solapan: mayor gana. A partir de 2 son mandos pequeños, y basta con pasar cerca. */
   priority?: number
+  /** Hasta cuántos píxeles de lejos se coge un mando pequeño. */
+  reach?: number
+  /** La etiqueta sigue al día mientras se arrastra. */
+  live?: boolean
 }
 
 export class Hands {
@@ -96,8 +100,19 @@ export class Hands {
     const w = this.el.clientWidth || 1, h = this.el.clientHeight || 1, small = (t: Touch) => (t.priority ?? 0) >= 2 && !!t.on
     if (![...this.touches].some((t) => small(t) && (!t.when || t.when()))) return null
     let got: ReturnType<Hands['hits']>[number] | null = null
-    for (const r of [6, 12]) {
-      for (let i = 0; i < 8 && !got; i++) { const a = (i * Math.PI) / 4; this.caster.setFromCamera(_p.set(this.ptr.x + (Math.cos(a) * r * 2) / w, this.ptr.y + (Math.sin(a) * r * 2) / h), this.cam); got = this.hits(small)[0] ?? null }
+    for (const r of [6, 12, 18, 24]) {
+      // entre dos vecinos gana el que ocupa más anillo, que es el que está más cerca
+      const votes = new Map<Touch, number>()
+      let top = 0
+      for (let i = 0; i < 8; i++) {
+        const a = (i * Math.PI) / 4
+        this.caster.setFromCamera(_p.set(this.ptr.x + (Math.cos(a) * r * 2) / w, this.ptr.y + (Math.sin(a) * r * 2) / h), this.cam)
+        const q = this.hits((t) => small(t) && r <= (t.reach ?? 12))[0]
+        if (!q) continue
+        const n = (votes.get(q.t) ?? 0) + 1
+        votes.set(q.t, n)
+        if (n > top) { top = n; got = q }
+      }
       if (got) break
     }
     this.caster.setFromCamera(this.ptr, this.cam)
@@ -109,16 +124,16 @@ export class Hands {
     if ((h?.t.priority ?? 0) < 2) h = this.near() ?? h
     this.setOver(h ? { t: h.t, data: h.data, hit: h.hit } : null)
   }
-  private wheelTarget() { return this.hits((t) => !!t.wheel)[0]?.t }
+  private wheelTarget() { return this.over?.t.wheel ? this.over.t : this.hits((t) => !!t.wheel)[0]?.t }
 
   private setOver(o: { t: Touch; data?: unknown; hit: Intersection | null } | null) {
     const was = this.over
     if (was?.t !== o?.t || was?.data !== o?.data) { was?.t.hover?.(false, was.data); this.over = o; o?.t.hover?.(true, o.data) } else this.over = o
     const c = o?.t.cursor
     this.el.style.cursor = o ? (typeof c === 'function' ? c() : (c ?? 'pointer')) : 'default'
-    const text = o?.t.label?.() ?? null
-    this.hint.value = text ? { text, x: this.g.x, y: this.g.y } : null
+    this.tell(o?.t)
   }
+  private tell(t?: Touch) { const text = t?.label?.() ?? null; this.hint.value = text ? { text, x: this.g.x, y: this.g.y } : null }
 
   private moved(e: PointerEvent) {
     this.fill(e)
@@ -139,6 +154,7 @@ export class Hands {
     h.trail.push({ x: g.x, y: g.y, t: performance.now() })
     if (h.trail.length > 8) h.trail.shift()
     if (!h.tap || h.t.move) h.t.drag?.(g)
+    if (h.t.live) this.tell(h.t)
   }
 
   private pressed(e: PointerEvent) {
@@ -180,6 +196,9 @@ export class Hands {
     this.find()
   }
   refresh() { this.dirty = true }
+
+  /** Dónde cae en pantalla el centro de algo, o un punto a `r` de su lado. */
+  onScreen(o: Object3D, r = 0) { const p = o.getWorldPosition(_v); p.x += r; p.project(this.cam); const b = this.el.getBoundingClientRect(); return { x: b.left + ((p.x + 1) / 2) * b.width, y: b.top + ((1 - p.y) / 2) * b.height } }
 
   /** Punto del rayo actual sobre un plano. */
   onPlane(n: Vector3, p: Vector3, out = new Vector3()) {

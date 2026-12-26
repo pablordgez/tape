@@ -16,6 +16,7 @@ import { t } from './ui/i18n'
 import type { Stage } from './world/stage'
 import { VIEWS, type Place } from './world/views'
 
+export interface Spot { side: Side; n: number }
 export interface Item {
   obj: TapeObject
   box: Body
@@ -46,6 +47,8 @@ export class House extends Emitter<{ toast: [string, ('info' | 'warn')?]; hand: 
   private pencil: Group
   private taken = { id: '', at: 0 }
   private saveAt = 0
+  /** Hueco cuya cinta está dándose la vuelta sola, y la canción que se buscará después. */
+  private turning: { id: DeckId; then: Spot | null } | null = null
   /** La mesa se encarga de lo suyo cuando hay algo encima. */
   bench: { active: boolean; open(i: Item): void; leave(): Promise<void> } | null = null
 
@@ -54,9 +57,15 @@ export class House extends Emitter<{ toast: [string, ('info' | 'warn')?]; hand: 
     this.pencil = makePencil()
     stage.scene.add(this.pencil)
     hifi.hubAngle = (id) => this.angles(id)
+    // minimizada nadie ve la cinta girar: ahí basta con que el cabezal lea la otra cara
+    player.turnOver = (id, side, n) => { if (document.hidden) return false; void this.flip(id, { side, n }); return true }
   }
   get foley() { return this.engine.foley }
   angles(id: DeckId) { const i = this.inBay(id); return i ? i.obj.hubAngles(i.facing) : null }
+  /** Hay un casete suelto en la mano, listo para meterlo. */
+  get loose() { return this.hand?.reelAt === 'hand' && !this.bench?.active }
+  busy(id: DeckId) { return this.turning?.id === id }
+  private get brief() { return this.quick || this.lib.settings.value.ritual === 'quick' || this.stage.rig.reduced }
   inBay(id: DeckId) { for (const i of this.items.values()) if (i.reelAt === id) return i; return null }
 
   // ————— moverse —————
@@ -119,8 +128,10 @@ export class House extends Emitter<{ toast: [string, ('info' | 'warn')?]; hand: 
     if (live) {
       if (live === this.hand) return live
       const bay = (['A', 'B', 'W'] as const).find((k) => live.reelAt === k)
-      if (bay) { this.go(bay === 'W' ? 'walkman' : 'deck'); this.emit('toast', t('toast.busy')) }
-      return bay ? null : live
+      if (bay) { this.go(bay === 'W' ? 'walkman' : 'deck'); this.emit('toast', t('toast.busy')); return null }
+      // iba camino de la estantería: vuelve a la mano
+      if (live.reelAt === 'case') { if (this.hand) void this.putAway(this.hand); this.claim(live); this.hand = live; this.reset(); live.boxAt = 'hand'; live.box.feel(1.75, 0.82); live.box.chase(this.boxPose); this.focus() }
+      return live
     }
     if (this.hand) void this.putAway(this.hand)
     const i = this.make(tape), p = new Vector3(), q = new Quaternion()
@@ -155,13 +166,13 @@ export class House extends Emitter<{ toast: [string, ('info' | 'warn')?]; hand: 
   }
 
   /** El casete sale de la caja y queda en la mano; la caja se aparta donde se vea la portada. */
-  async takeOut(i = this.hand, to: DeckId = 'A') {
-    if (!i || i.reelAt !== 'case') return
+  async takeOut(i = this.hand, to: DeckId = 'A'): Promise<boolean> {
+    if (!i || i.reelAt !== 'case') return false
     const ok = this.claim(i)
     this.reset()
     if (!i.obj.open) { i.obj.open = true; this.foley.play('caseOpen'); this.emit('hand') }
     await ticker.until(() => i.obj.lidSpring.value > 1.7, 1.2)
-    if (!ok()) return
+    if (!ok()) return false
     this.foley.play('tapeOut')
     i.reelAt = 'hand'
     i.reel.feel(2, 0.85)
@@ -171,8 +182,9 @@ export class House extends Emitter<{ toast: [string, ('info' | 'warn')?]; hand: 
     if (to !== 'W' && !this.player.bays[to].open && !this.player.bays[to].tape) this.hifi.openDoor(to)
     if (to === 'W' && !this.player.bays.W.open && !this.player.bays.W.tape) this.walkman.openDoor()
     await ticker.wait(this.quick ? 0.05 : 0.28)
-    if (!ok()) return
+    if (!ok()) return false
     this.park(i, to)
+    return true
   }
   private park(i: Item, to: DeckId) {
     i.obj.open = false
@@ -183,14 +195,15 @@ export class House extends Emitter<{ toast: [string, ('info' | 'warn')?]; hand: 
 
   /** De la mano a un hueco: puerta, guía y clic. */
   async insert(i: Item, id: DeckId) {
-    const other = this.inBay(id)
-    if (other && other !== i) await this.eject(id).then(() => this.putAway(other))
+    const other = this.inBay(id), w = id === 'W'
+    if (other === i || this.busy(id) || (i.reelAt === 'bench' && this.bench?.active)) return
+    let mine = this.claim(i)
     this.carry = null
-    if (i.reelAt === 'case') { await this.takeOut(i, id); if (this.items.get(i.obj.tape.id) !== i || (i.reelAt as string) !== 'hand') return }
-    const mine = this.claim(i)
-    const w = id === 'W'
+    if (other) { await this.eject(id); void this.putAway(other); await ticker.wait(0.45); if (!mine()) return }
+    if (i.reelAt === 'case') { if (!(await this.takeOut(i, id))) return; mine = this.claim(i) }
     this.reset()
-    if (w) { if (this.place.value !== 'walkman') this.go('walkman'); this.walkman.openDoor() } else if (!this.player.bays[id].open) this.hifi.openDoor(id)
+    if (this.place.value !== (w ? 'walkman' : 'deck')) this.go(w ? 'walkman' : 'deck')
+    if (w) this.walkman.openDoor(); else if (!this.player.bays[id].open) this.hifi.openDoor(id)
     const seat = w ? this.walkman.seat : this.hifi.seats[id], face = i.facing === 'a' ? new Matrix4() : FLIP
     await ticker.until(() => (w ? this.walkman.door.value : this.hifi.doors[id as 'A'].value) > 0.75, 1.5)
     if (!mine()) return
@@ -223,8 +236,8 @@ export class House extends Emitter<{ toast: [string, ('info' | 'warn')?]; hand: 
   /** Coge el casete de una puerta abierta. */
   async takeFrom(id: DeckId) {
     const i = this.inBay(id)
-    if (!i) return null
-    if (!this.player.bays[id].open) { await this.eject(id); await ticker.wait(0.3) }
+    if (!i || this.busy(id)) return null
+    if (!this.player.bays[id].open) { await this.eject(id); await ticker.wait(0.3); if (i.reelAt !== id) return null }
     if (this.hand && this.hand !== i) void this.putAway(this.hand)
     const ok = this.claim(i)
     this.keep(id)
@@ -244,9 +257,9 @@ export class House extends Emitter<{ toast: [string, ('info' | 'warn')?]; hand: 
     return i
   }
 
-  /** El casete vuelve a su caja, en la mano. */
-  async intoCase(i: Item) {
-    if (i.reelAt === 'case') return
+  /** El casete vuelve a su caja, en la mano. Dice si llegó: otra orden puede habérselo llevado a mitad. */
+  async intoCase(i: Item): Promise<boolean> {
+    if (i.reelAt === 'case') return true
     const ok = this.claim(i)
     if (i.reelAt === 'A' || i.reelAt === 'B' || i.reelAt === 'W') { const id = i.reelAt; await this.eject(id); this.keep(id); this.player.remove(id) }
     this.reset()
@@ -261,23 +274,24 @@ export class House extends Emitter<{ toast: [string, ('info' | 'warn')?]; hand: 
     i.reel.chase((p, q) => { this.stage.rig.hand(p, 0.15, 0.1, 2.75); q.copy(this.stage.rig.quaternion); if (i.facing === 'b') q.multiply(flipQ) })
     this.focus()
     await ticker.until(() => i.obj.lidSpring.value > 1.9, 1)
-    if (!ok()) return
+    if (!ok()) return false
     i.reel.feel(2.8, 0.95)
     await i.reel.dock(i.obj.case, this.seated(i))
-    if (!ok()) return
+    if (!ok()) return false
     i.reelAt = 'case'
     this.foley.play('tapeIn', 0.6, 1.2)
     i.obj.open = false
     await ticker.wait(0.16)
     this.foley.play('caseClose')
     this.emit('hand')
+    return ok()
   }
 
   /** A la estantería, a su hueco exacto. */
   async putAway(i: Item) {
     if (this.items.get(i.obj.tape.id) !== i) return
     if (i.reelAt === 'case' && i.obj.open) { i.obj.open = false; this.foley.play('caseClose') }
-    if (i.reelAt !== 'case') { const other = this.hand; await this.intoCase(i); if (other && other !== i) this.hand = other }
+    if (i.reelAt !== 'case' && !(await this.intoCase(i))) return
     const ok = this.claim(i), id = i.obj.tape.id
     if (this.hand === i) { this.hand = null; this.focus() }
     i.boxAt = 'moving'
@@ -299,23 +313,44 @@ export class House extends Emitter<{ toast: [string, ('info' | 'warn')?]; hand: 
 
   private quick = false
   /** Todo seguido: de la balda a la música. */
-  async playNow(id: string, to: DeckId = this.place.value === 'walkman' ? 'W' : 'A') {
+  async playNow(id: string, to: DeckId = this.place.value === 'walkman' ? 'W' : 'A', at?: Spot) {
     this.quick = this.lib.settings.value.ritual === 'quick' || this.stage.rig.reduced
     try {
       const live = this.items.get(id), bay = live && (['A', 'B', 'W'] as const).find((k) => live.reelAt === k)
-      if (bay) { this.go(bay === 'W' ? 'walkman' : 'deck'); return this.press(bay, 'play') }
+      if (bay) { this.go(bay === 'W' ? 'walkman' : 'deck'); return at ? this.cue(bay, at) : this.press(bay, 'play') }
       const i = live ?? (await this.take(id))
-      if (!i) return
+      if (!i || (i.reelAt === 'bench' && this.bench?.active)) return
+      const run = i.run
       if (!this.quick) await ticker.wait(0.55)
-      if (this.items.get(id) !== i) return
+      // en este rato puede haber acabado en la mesa o de vuelta en su balda
+      if (this.items.get(id) !== i || i.run !== run) return
+      // la canción está por la otra cara: se le da la vuelta antes de meterla
+      if (at && at.side !== i.facing) {
+        if (i.reelAt === 'case' && !(await this.takeOut(i, to))) return
+        const mine = i.run
+        await ticker.wait(this.quick ? 0.05 : 0.3)
+        if (i.run !== mine) return
+        i.facing = at.side; this.foley.play('handle')
+        await ticker.wait(this.quick ? 0.1 : 0.45)
+        if (i.run !== mine) return
+      }
       await this.insert(i, to)
-      if (i.reelAt !== to) return
+      if ((i.reelAt as string) !== to) return
       await ticker.wait(this.quick ? 0.05 : 0.3)
-      this.press(to, 'play')
+      if (at) { this.played(i.obj.tape); this.cue(to, at) } else this.press(to, 'play')
     } finally { this.quick = false }
   }
 
-  async flip(id?: DeckId) {
+  /** Busca una canción de lo que hay puesto. Si está por detrás, la cinta sale, gira y vuelve a entrar. */
+  cue(id: DeckId, at: Spot) {
+    const p = this.player
+    if (p.rec || !p.bays[id].tape) return
+    if (this.turning) { if (this.busy(id)) this.turning.then = at; return }
+    if (at.side === p.bays[id].side || at.side === p.bays[id].facing) this.shut(id)
+    p.goto(at.side, at.n, id)
+  }
+
+  async flip(id?: DeckId, then: Spot | null = null) {
     const h = this.hand
     if (!id && h) {
       if (h.reelAt === 'hand') { h.facing = h.facing === 'a' ? 'b' : 'a'; this.foley.play('handle'); this.emit('hand') } else this.spin.yaw += Math.PI
@@ -325,46 +360,77 @@ export class House extends Emitter<{ toast: [string, ('info' | 'warn')?]; hand: 
     if (!bay || !this.player.bays[bay].tape) return
     const i = this.inBay(bay)
     if (!i) return
-    const playing = this.player.motion === 'play' || this.player.bays[bay].pos >= sideSeconds(i.obj.tape.length) - 1
-    await this.eject(bay)
-    await ticker.wait(0.25)
-    const ok = this.claim(i), seat = bay === 'W' ? this.walkman.seat : this.hifi.seats[bay], up = new Matrix4().makeTranslation(0, bay === 'W' ? 0 : 0.72, bay === 'W' ? 0.9 : 0.35)
-    this.foley.play('tapeOut')
-    i.reel.feel(2.6, 0.95)
-    await i.reel.dock(seat, up.clone().multiply(i.facing === 'a' ? new Matrix4() : FLIP))
-    if (!ok()) return
-    i.facing = i.facing === 'a' ? 'b' : 'a'
-    const face = i.facing === 'a' ? new Matrix4() : FLIP
-    await i.reel.dock(seat, up.multiply(face))
-    if (!ok()) return
-    i.reel.feel(3.4, 0.8)
-    await i.reel.dock(seat, face)
-    if (!ok()) return
-    this.foley.play('tapeIn')
-    this.player.flipped(bay)
-    await ticker.wait(0.15)
+    if (this.turning) { if (then && this.busy(bay)) this.turning.then = then; return }
+    const mine = (this.turning = { id: bay, then }), playing = this.player.motion === 'play' || this.player.bays[bay].pos >= sideSeconds(i.obj.tape.length) - 1
+    const done = await this.roll(i, bay)
+    if (this.turning === mine) this.turning = null
+    this.emit('hand')
+    if (!done) return
+    if (mine.then) return this.cue(bay, mine.then)
     if (!playing) return
     const b = this.player.bays[bay], end = used(b.tape!.sides[b.side])
     this.press(bay, 'play')
     // si cae en la zona sin grabar, rebobina sola hasta donde empieza la música
     if (end && b.pos > end) { await ticker.wait(0.2); this.player.seek(0, true) }
   }
+  /** La cinta sale de su hueco, gira y vuelve a entrar. */
+  private async roll(i: Item, bay: DeckId) {
+    const k = this.brief ? 1.7 : 1
+    await this.eject(bay)
+    await ticker.wait(0.25 / k)
+    if (i.reelAt !== bay) return false
+    const ok = this.claim(i), seat = bay === 'W' ? this.walkman.seat : this.hifi.seats[bay], up = new Matrix4().makeTranslation(0, bay === 'W' ? 0 : 0.72, bay === 'W' ? 0.9 : 0.35)
+    this.foley.play('tapeOut')
+    i.reel.feel(2.6 * k, 0.95)
+    await i.reel.dock(seat, up.clone().multiply(i.facing === 'a' ? new Matrix4() : FLIP))
+    if (!ok()) return false
+    this.foley.play('handle', 0.7)
+    i.facing = i.facing === 'a' ? 'b' : 'a'
+    const face = i.facing === 'a' ? new Matrix4() : FLIP
+    await i.reel.dock(seat, up.multiply(face))
+    if (!ok()) return false
+    i.reel.feel(3.4 * k, 0.8)
+    await i.reel.dock(seat, face)
+    if (!ok()) return false
+    this.foley.play('tapeIn')
+    this.player.flipped(bay)
+    await ticker.wait(0.15)
+    return ok()
+  }
+
+  /** Clic en un aparato con un casete en la mano: se mete. Sin hueco dicho, en el primero que esté libre. */
+  give(id?: DeckId) {
+    if (!this.loose) return false
+    const b = this.player.bays
+    void this.insert(this.hand!, id ?? (!b.A.tape || b.B.tape ? 'A' : 'B'))
+    return true
+  }
+  /** Clic en una puerta. */
+  door(id: DeckId) { if (!this.give(id)) this.press(id, 'eject') }
+  private shut(id: DeckId) { if (this.player.bays[id].open) { if (id === 'W') this.walkman.closeDoor(); else this.hifi.close(id) } }
+  private played(x: Tape) { this.lib.patch(x.id, { plays: (this.lib.state(x.id).plays ?? 0) + 1, lastPlayed: Date.now() }) }
 
   /** Teclas del aparato, con las cortesías que tendría un equipo bien pensado. */
   press(id: DeckId, key: string) {
     const p = this.player, b = p.bays[id]
-    const shut = () => { if (b.open) { if (id === 'W') this.walkman.closeDoor(); else this.hifi.close(id) } }
-    if (key === 'eject') { if (b.open) shut(); else void this.eject(id); return }
+    if (this.busy(id)) return
+    if (key === 'eject') { if (b.open) this.shut(id); else void this.eject(id); return }
     if (key === 'stop') { this.foley.play('solenoid', 0.5); p.stop(); this.keep(id); return }
     if (key === 'pause') { p.pause(); this.foley.play('latch', 0.5); return }
-    if (!b.tape) { if (!b.open && key === 'play') void this.eject(id); return }
-    shut()
+    if (!b.tape) {
+      if (key !== 'play') return
+      const i = this.hand
+      if (this.loose && i) void this.insert(i, id).then(() => { if (i.reelAt === id) this.press(id, 'play') })
+      else if (!b.open) void this.eject(id)
+      return
+    }
+    this.shut(id)
     if (key === 'play') {
       if (p.rec) return
       if (p.active === id && p.motion === 'pause') { p.pause(); return }
       this.foley.play('solenoid', id === 'W' ? 0.45 : 1, id === 'W' ? 1.4 : 1)
       window.setTimeout(() => p.play(id), 90)
-      this.lib.patch(b.tape.id, { plays: (this.lib.state(b.tape.id).plays ?? 0) + 1, lastPlayed: Date.now() })
+      this.played(b.tape)
     }
     if (key === 'ff' || key === 'rew') { this.foley.play('solenoid', 0.7); p.wind(key === 'ff' ? 1 : -1, id) }
   }
@@ -392,7 +458,7 @@ export class House extends Emitter<{ toast: [string, ('info' | 'warn')?]; hand: 
     const { hands, shelf } = this, at = (p: Place) => () => this.place.value === p
     // cinta doble: el segundo clic puede caer donde ya no está la cinta
     hands.onAny = () => { if (this.taken.id && performance.now() - this.taken.at < 330) { const id = this.taken.id; this.taken.id = ''; void this.playNow(id) } }
-    hands.onNothing = () => { if (this.hand && this.place.value !== 'bench' && performance.now() - this.taken.at > 500) { if (this.hand.reelAt === 'case') void this.putAway(this.hand) } }
+    hands.onNothing = () => { if (this.hand && !this.bench?.active && performance.now() - this.taken.at > 500) { if (this.hand.reelAt === 'case') void this.putAway(this.hand) } }
 
     let scrolling = false, id0 = ''
     hands.add({
@@ -461,7 +527,7 @@ export class House extends Emitter<{ toast: [string, ('info' | 'warn')?]; hand: 
     })
     // casetes dentro de puertas abiertas
     for (const id of ['A', 'B', 'W'] as const) dyn(() => this.inBay(id)?.obj.cassette ?? this.nowhere, {
-      priority: 4, when: () => !!this.inBay(id) && this.player.bays[id].open && this.place.value === (id === 'W' ? 'walkman' : 'deck'), label: () => t('act.out'), up: (_g, tap) => { if (tap) void this.takeFrom(id) }
+      priority: 4, when: () => !!this.inBay(id) && this.player.bays[id].open && !this.loose && !this.busy(id) && this.place.value === (id === 'W' ? 'walkman' : 'deck'), label: () => t('act.out'), up: (_g, tap) => { if (tap) void this.takeFrom(id) }
     })
     // cajas aparcadas: un clic las trae de vuelta con su cinta
     for (const id of ['A', 'B', 'W'] as const) dyn(() => { const i = this.parked(id); return i ? i.obj.case : this.nowhere }, {

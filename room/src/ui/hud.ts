@@ -3,6 +3,7 @@ import type { Settings } from '@shared/types'
 import type { Engine } from '../audio/engine'
 import type { Library } from '../data/library'
 import { api } from '../data/library'
+import { level, type Knob } from '../hifi/hifi'
 import type { Player } from '../hifi/player'
 import type { House } from '../house'
 import { mmss, sideSeconds, used, type Side } from '../tape/model'
@@ -10,7 +11,7 @@ import { ink } from '../tape/color'
 import { printOf } from '../tape/images'
 import { CARD, spine } from '../tape/print'
 import type { Place } from '../world/views'
-import { cap, fill, h, icon, patch, pic } from './dom'
+import { cap, fader, fill, h, icon, patch, pic } from './dom'
 import { plural, t } from './i18n'
 
 export interface HudActions { tv(d: number): void; zoom(): void; channel(): string; record(): void; settings(): void; editMix(id: string): void; decorate(): void; newMix(): void; addMusic(): void }
@@ -28,6 +29,7 @@ export class Hud {
   private count = h('span', { class: 'count' })
   private list = h('section', { class: 'tracks inlay' })
   private scan = h('div', { class: 'scan shell' })
+  private dial = h('div', { class: 'dial shell', role: 'group', 'data-snap': '' }); private knob: Knob | null = null
   private tools = h('div', { class: 'tools' })
   private bar = h('div', { class: 'np-bar' }, h('div', { class: 'groove' }, h('i')), h('b')); private drag = false
   private reels = [h('i'), h('i')]; private packs = [h('span'), h('span')]
@@ -45,12 +47,15 @@ export class Hud {
     player.on('change', () => this.sync())
     player.on('track', (c) => { this.sync(); if (c) this.say(`${t('a11y.playing')}: ${c.track.title}, ${c.track.artist}`) })
     house.hands.hint.on((v) => {
-      this.hint.classList.toggle('on', !!v)
+      this.hint.classList.toggle('on', !!v && !this.knob)
       if (v) { this.hint.textContent = v.text; const r = Math.min(innerWidth - 20 - this.hint.offsetWidth, v.x + 16); this.hint.style.transform = `translate(${r}px, ${Math.min(innerHeight - 50, v.y + 20)}px)` }
     })
     lib.query.on(() => this.sync())
     lib.changed.on(() => { this.listKey = ''; this.shown = ''; this.sync() })
-    lib.settings.on(() => this.sync())
+    lib.settings.on(() => { this.sync(); this.drawDial() })
+    addEventListener('pointerdown', (e) => { if (!this.dial.contains(e.target as Node)) this.tune(null) }, true)
+    addEventListener('keydown', (e) => { if (e.key === 'Escape' && this.knob) { e.stopPropagation(); this.tune(null) } }, true)
+    house.place.on(() => this.tune(null))
     void engine
   }
 
@@ -78,7 +83,7 @@ export class Hud {
     this.bar.onpointermove = (e) => { if (this.drag) this.slip(e) }
     this.bar.onpointerup = (e) => { if (!this.drag) return; this.letGo(); this.scrub(this.slip(e)) }
     this.bar.onpointercancel = () => this.letGo()
-    fill(this.root, h('div', { class: 'drag' }), win, this.find, this.list, this.now, h('div', { class: 'dock' }, this.acts, this.nav), this.scan, this.toasts, this.hint, this.live)
+    fill(this.root, h('div', { class: 'drag' }), win, this.find, this.list, this.now, h('div', { class: 'dock' }, this.acts, this.nav), this.dial, this.scan, this.toasts, this.hint, this.live)
     this.listKey = this.shown = ''
     this.sync()
   }
@@ -102,6 +107,27 @@ export class Hud {
   private letGo() { this.drag = false; this.bar.classList.remove('held') }
   private slip(e: PointerEvent) { const r = this.bar.getBoundingClientRect(), k = Math.max(0, Math.min(1, (e.clientX - r.left - 12) / (r.width - 24))); this.bar.style.setProperty('--p', k.toFixed(4)); return k }
   private scrub(k: number) { const p = this.player, c = p.current; if (c && !p.rec) p.seek(c.start + k * c.track.duration) }
+
+  /** Panel de un mando del amplificador, para quien prefiera no girarlo. */
+  tune(k: Knob | null, x = 0, y = 0) {
+    this.knob = k
+    this.dial.classList.toggle('on', !!k)
+    if (k) this.hint.classList.remove('on')
+    if (!k) return
+    this.drawDial()
+    const w = this.dial.offsetWidth, hh = this.dial.offsetHeight
+    this.dial.style.left = `${Math.max(12, Math.min(innerWidth - w - 12, x - w / 2))}px`
+    this.dial.style.top = `${Math.max(12, y - hh - 16)}px`
+  }
+  private drawDial() {
+    const k = this.knob
+    if (!k) return
+    const v = this.lib.settings.value[k], vol = k === 'volume', lo = vol ? 0 : -1, step = vol ? 0.05 : 0.1
+    const set = (n: number) => this.lib.set({ [k]: Math.max(lo, Math.min(1, Math.round(n * 100) / 100)) })
+    const more = (d: 1 | -1) => cap(d > 0 ? '+' : '−', () => { this.house.foley.play('detent', 0.6); set(v + d * step) }, { class: 'round', aria: `${t('knob.' + k)} ${d > 0 ? '+' : '−'}` })
+    this.dial.setAttribute('aria-label', t('knob.' + k))
+    patch(this.dial, h('div', { class: 'lcd' }, h('span', null, t('knob.' + k)), h('b', null, level(k, v))), more(-1), fader({ min: String(lo), max: '1', step: vol ? '0.01' : '0.1', value: String(v), 'data-k': k, 'aria-label': t('knob.' + k), oninput: (e: Event) => set(Number((e.target as HTMLInputElement).value)) }), more(1))
+  }
 
   // ————— según dónde estés y qué tengas en la mano —————
   sync() {
@@ -133,7 +159,7 @@ export class Hud {
     } else if (place === 'deck' || place === 'walkman') {
       for (const id of place === 'walkman' ? (['W'] as const) : (['A', 'B'] as const)) {
         const bay = player.bays[id], it = house.inBay(id)
-        if (!bay.tape || !it) continue
+        if (!bay.tape || !it || house.busy(id)) continue
         const tag = place === 'walkman' || !(player.bays.A.tape && player.bays.B.tape) ? '' : ` · ${id}`
         if (bay.open) { A.push(b(t('act.out') + tag, '', () => void house.takeFrom(id), true)); A.push(b(t('act.shelfit') + tag, '', () => void house.putAway(it))) }
         else if (player.active === id) A.push(b(t('act.flip') + tag, 'F', () => void house.flip(id)))
@@ -174,13 +200,7 @@ export class Hud {
     this.list.setAttribute('style', `--c:${paper};--ink-c:${ink(paper, [])}`)
     patch(this.list, h('header', null, h('h2', null, tape.title), h('p', null, [tape.artist, tape.year].filter(Boolean).join(' · ') || t('filter.mixes')), h('p', { class: 'meta' }, `C-${tape.length} · ${tape.catalog}${tape.vols > 1 ? ` · ${tape.vol}/${tape.vols}` : ''}`)), h('div', { class: 'scroll', 'data-k': tape.id, 'data-snap': '' }, side('a'), side('b')))
   }
-  private async cue(id: string, side: Side, n: number) {
-    const { house, player } = this
-    const bay = () => (['A', 'B', 'W'] as const).find((k) => player.bays[k].tape?.id === id)
-    if (!bay()) { const to = house.place.value === 'walkman' ? 'W' : 'A'; await house.playNow(id, to) }
-    const b = bay()
-    if (b) { if (player.motion === 'stop') player.play(b); player.goto(side, n, b); if (player.motion === 'seek') player.seek(player.bays[b].tape!.sides[side][n].start, true) }
-  }
+  private cue(id: string, side: Side, n: number) { return this.house.playNow(id, undefined, { side, n }) }
 
   private nowPlaying() {
     const p = this.player, tape = p.tape

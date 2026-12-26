@@ -184,17 +184,17 @@ export class Bench {
     this.sheet = null
     sheet.fold.target = 1; h.foley.play('paper')
     if (h.place.value === 'bench') h.stage.rig.go(VIEWS.bench)
-    i.run++
+    const run = ++i.run
     i.obj.open = true
     i.boxAt = 'hand'
     const away = ticker.add((dt) => { sheet.pos.target.copy(i.obj.case.position); sheet.update(dt) })
     await ticker.wait(0.3)
-    i.reelAt = 'hand'
-    void h.intoCase(i)
+    // si en este rato la has guardado o vuelto a abrir, manda eso
+    if (i.run === run) void h.intoCase(i)
     await ticker.until(() => sheet.pos.value.distanceTo(i.obj.case.position) < 0.35, 1.3)
     away()
     sheet.root.removeFromParent(); sheet.mat.dispose()
-    i.obj.bare = false
+    if (this.item !== i) i.obj.bare = false
     this.changed.value++
   }
 

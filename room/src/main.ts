@@ -45,7 +45,7 @@ async function boot() {
   shelf.lookOf = (x) => lib.lookOf(x)
   const walkman = new Walkman(room, player, engine, stage.rig)
   const hifi: Hifi = new Hifi(room, player, engine, lighting, cfg, {
-    eject: (id) => void house.eject(id), takeFrom: (id) => void house.takeFrom(id), set,
+    door: (id) => house.door(id), loose: () => house.loose, give: () => house.give(), tune: (k, x, y) => hud.tune(k, x, y), set,
     key: (id, k, phase) => {
       if (!hifi.power.target) hifi.setPower(true)
       if (phase === 'hold' && player.motion === 'play' && player.active === id && (k === 'ff' || k === 'rew')) { player.wind(k === 'ff' ? 1 : -1, id, true); return }
@@ -60,6 +60,8 @@ async function boot() {
   const house: House = new House(stage, lib, shelf, player, hifi, walkman, engine, hands)
   const bench = new Bench(house, room)
   house.bench = bench
+  walkman.loose = () => house.loose
+  walkman.give = () => house.give('W')
 
   // ————— añadir música —————
   let scanning = false
@@ -79,7 +81,7 @@ async function boot() {
 
   // ————— interfaz —————
   const manual = new Manual(lib, engine, house, () => void music()), mixer = new Mixer(lib, house), craft = new Craft(bench, lib, house)
-  const decorate = () => { const i = house.hand; if (i && i.reelAt !== 'bench') { mixer.close(); bench.open(i); craft.open() } }
+  const decorate = () => { const i = house.hand; if (i && bench.item !== i) { mixer.close(); bench.open(i); craft.open() } }
   const editMix = (id: string) => { const go = () => { craft.close(); mixer.open(id) }; const i = house.items.get(id); if (i && bench.item !== i) bench.open(i); bench.see('all'); go() }
   const newMix = () => pickLength(async (l) => {
     if (!l) return
@@ -124,7 +126,7 @@ async function boot() {
   })
   tv.bind(hands, place, go, t, set)
   bench.bind(hands, t)
-  fixtures.bind(hands, place, engine.foley, t, { set, addMusic: () => void music(), manual: () => manual.open(), blank: newMix, go })
+  fixtures.bind(hands, place, engine.foley, t, { set, addMusic: () => void music(), manual: () => manual.open(), blank: newMix, go, busy: () => !!house.hand })
   let zoomed = false
   tv.onZoom = () => { zoomed = !zoomed; stage.rig.go(zoomed ? { ...VIEWS.tv, pos: [4.39, 1.9, 3.75], to: [4.39, 1.9, 0.3], fov: 33, sway: 0.02, blur: 0, fit: 0 } : VIEWS.tv) }
   keyboard({

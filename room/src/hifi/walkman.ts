@@ -53,12 +53,15 @@ export class Walkman {
 
   bind(hands: Hands, place: () => Place, go: (p: Place) => void, foley: Engine['foley'], t: (k: string) => string, key: (k: string, phase: 'down' | 'up') => void) {
     const near = () => place() === 'walkman'
-    hands.add({ on: [this.root, this.room.get('headphones')], when: () => !near() && place() !== 'bench' && place() !== 'tv', label: () => t('go.walkman'), hover: (o) => o && foley.play('tick', 0.4), up: (_g, tap) => { if (tap) { foley.play('handle'); go('walkman') } } })
+    hands.add({ on: [this.root, this.room.get('headphones')], when: () => !near() && place() !== 'bench' && place() !== 'tv', label: () => t(this.loose() ? 'door.put' : 'go.walkman'), hover: (o) => o && foley.play('tick', 0.4), up: (_g, tap) => { if (tap) { foley.play('handle'); if (!this.give()) go('walkman') } } })
     for (const k of KEYS) hands.add({ on: this.keys.get(k)!.o, when: near, priority: 3, label: () => t('key.' + k), down: () => { this.pressed.add(k); foley.play('wmKey'); key(k, 'down') }, up: () => { this.pressed.delete(k); key(k, 'up') } })
     let from = { x: 0, y: 0 }
-    hands.add({ on: this.root, when: near, cursor: 'grab', down: () => { from = { ...this.turn } }, drag: (g) => { this.turn.x = from.x + g.tx * 0.006; this.turn.y = Math.max(-0.9, Math.min(0.9, from.y + g.ty * 0.005)) }, double: () => { this.turn = { x: 0, y: 0 } } })
+    hands.add({ on: this.root, when: near, cursor: 'grab', label: () => (this.loose() ? t('door.put') : null), up: (_g, tap) => { if (tap) this.give() }, down: () => { from = { ...this.turn } }, drag: (g) => { this.turn.x = from.x + g.tx * 0.006; this.turn.y = Math.max(-0.9, Math.min(0.9, from.y + g.ty * 0.005)) }, double: () => { this.turn = { x: 0, y: 0 } } })
   }
   private turn = { x: 0, y: 0 }
+  /** Si hay un casete en la mano, y cómo meterlo aquí. */
+  loose = () => false
+  give = () => false
 
   hold(on: boolean) {
     if (on === this.held) return

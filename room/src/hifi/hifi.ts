@@ -1,5 +1,5 @@
 /** El equipo de música: teclas con recorrido, puertas amortiguadas, agujas con inercia y altavoces que respiran. */
-import { BoxGeometry, Color, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, Object3D, PlaneGeometry } from 'three'
+import { Box3, BoxGeometry, Color, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, Object3D, PlaneGeometry, Vector3 } from 'three'
 import type { Settings } from '@shared/types'
 import type { Engine } from '../audio/engine'
 import { Spring, clamp } from '../core/motion'
@@ -13,12 +13,18 @@ import { ampSilk, angleOf, deckSilk, keyIcon, meterFace } from './silk'
 import { Vfd } from './vfd'
 
 type Well = 'A' | 'B'
+export type Knob = 'volume' | 'bass' | 'treble' | 'balance'
+export const level = (k: Knob, v: number) => (k === 'volume' ? `${Math.round(v * 100)} %` : `${v > 0.04 ? '+' : ''}${Math.round(v * 10)}`)
 const KEYS = { A: ['rew', 'play', 'ff', 'stop', 'pause', 'eject'], B: ['rec', 'rew', 'play', 'ff', 'stop', 'pause', 'eject'] } as const
 
 export interface HifiEvents {
-  eject(id: DeckId): void
-  /** Se tocó el casete que hay en una puerta abierta. */
-  takeFrom(id: DeckId): void
+  door(id: Well): void
+  /** Hay un casete suelto en la mano. */
+  loose(): boolean
+  /** Clic en el aparato: mete el casete de la mano, si lo hay. */
+  give(): boolean
+  /** Clic en un mando: se ajusta con calma en un panel. */
+  tune(k: Knob, x: number, y: number): void
   key(id: Well, name: string, phase: 'down' | 'hold' | 'up'): void
   set(p: Partial<Settings>): void
 }
@@ -125,7 +131,8 @@ export class Hifi {
   /** Registra todo lo que se puede tocar. */
   bind(hands: Hands, place: () => Place, go: (p: Place) => void, foley: Engine['foley'], t: (k: string) => string) {
     const room = this.room, here = () => place() === 'deck', far = () => place() !== 'deck' && place() !== 'bench' && place() !== 'tv'
-    hands.add({ on: [room.get('deck'), room.get('amp')], when: far, label: () => t('go.deck'), up: (_g, tap) => { if (tap) go('deck') }, hover: (o) => o && foley.play('tick', 0.4) })
+    hands.add({ on: [room.get('deck'), room.get('amp')], when: far, label: () => t(this.ev.loose() ? 'door.put' : 'go.deck'), up: (_g, tap) => { if (tap && !this.ev.give()) go('deck') }, hover: (o) => o && foley.play('tick', 0.4) })
+    hands.add({ on: room.get('deck'), when: () => here() && this.ev.loose(), label: () => t('door.put'), up: (_g, tap) => { if (tap) this.ev.give() } })
     for (const w of ['A', 'B'] as const) for (const k of KEYS[w]) {
       const key = this.keys.get(w + k)!
       let timer = 0
@@ -138,8 +145,8 @@ export class Hifi {
     for (const w of ['A', 'B'] as const) {
       const b = () => this.player.bays[w]
       hands.add({
-        on: [room.get('doorframe' + w), room.get('doorglass' + w)], when: here, priority: 2, label: () => (b().open ? t('door.close') : t('door.open')),
-        up: (_g, tap) => { if (tap) { if (b().open) this.close(w); else this.ev.eject(w) } }
+        on: [room.get('doorframe' + w), room.get('doorglass' + w)], when: here, priority: 2, label: () => t(this.ev.loose() ? 'door.put' : b().open ? 'door.close' : 'door.open'),
+        up: (_g, tap) => { if (tap) this.ev.door(w) }
       })
     }
     const cycle = <T,>(list: readonly T[], v: T) => list[(list.indexOf(v) + 1) % list.length]
@@ -149,24 +156,40 @@ export class Hifi {
     lever('mon', () => ({ tapeSound: !this.settings().tapeSound }))
     lever('dub', () => { this.fast = !this.fast; return {} })
 
-    const knob = (n: string, key: 'volume' | 'bass' | 'treble' | 'balance', lo: number, hi: number, steps: number) => {
-      let from = 0, last = 0
-      const put = (v: number) => {
-        v = clamp(v, lo, hi)
-        if (key !== 'volume' && Math.abs(v) < 0.06) v = 0
-        const d = Math.round(((v - lo) / (hi - lo)) * steps)
-        if (d !== last) { last = d; foley.play('detent', 0.5) }
-        this.ev.set({ [key]: v })
+    const knob = (n: string, key: Knob, reach: number) => {
+      const obj = room.get(n), vol = key === 'volume', lo = vol ? 0 : -1, step = vol ? 0.01 : 0.1, size = new Box3().setFromObject(obj).getSize(new Vector3()).x / 2
+      let raw = 0, held = false, spin: { x: number; y: number } | null = null
+      const snap = (v: number) => Math.round(v / step) * step
+      /** Lo que se gira se acumula aparte: así los topes de cada muesca no se tragan los gestos pequeños. */
+      const by = (d: number) => {
+        const now = this.settings()[key]
+        if (Math.abs(snap(raw) - now) > 1e-3) raw = now
+        raw = clamp(raw + d, lo, 1)
+        const v = snap(raw), notch = vol ? 0.025 : 0.1
+        if (Math.round(v / notch) !== Math.round(now / notch)) foley.play('detent', 0.5)
+        if (Math.abs(v - now) > 1e-4) this.ev.set({ [key]: v })
       }
       hands.add({
-        on: room.get(n), when: here, priority: 3, cursor: 'grab', label: () => `${t('knob.' + key)} ${key === 'volume' ? Math.round(this.settings().volume * 100) + ' %' : (this.settings()[key] > 0 ? '+' : '') + Math.round(this.settings()[key] * 10)}`,
-        down: () => { from = this.settings()[key] },
-        drag: (g: Grab) => put(from + ((g.tx - g.ty) / 260) * (hi - lo)),
-        double: () => { if (key !== 'volume') put(0) },
-        wheel: (d) => put(this.settings()[key] - (d / 1400) * (hi - lo))
+        on: obj, when: here, priority: 3, cursor: 'grab', reach, live: true,
+        label: () => `${t('knob.' + key)} ${level(key, this.settings()[key])}${held ? '' : ' · ' + t('knob.how')}`,
+        down: (g) => {
+          held = true; raw = this.settings()[key]
+          // la rueda grande se gira por el borde, como la de verdad; por el centro, y en las pequeñas, basta con deslizar
+          const c = hands.onScreen(obj), e = hands.onScreen(obj, size)
+          spin = vol && Math.hypot(g.x - c.x, g.y - c.y) > Math.hypot(e.x - c.x, e.y - c.y) * 0.42 ? c : null
+        },
+        drag: (g: Grab) => {
+          if (spin) {
+            const a = Math.atan2(g.y - spin.y, g.x - spin.x) - Math.atan2(g.y - g.dy - spin.y, g.x - g.dx - spin.x)
+            by((Math.atan2(Math.sin(a), Math.cos(a)) * 180) / Math.PI / 290)
+          } else by(((Math.abs(g.dx) > Math.abs(g.dy) ? g.dx : -g.dy) / (g.shift ? 640 : 190)) * (1 - lo))
+        },
+        up: (_g, tap) => { held = false; if (tap) { const c = hands.onScreen(obj), e = hands.onScreen(obj, size); this.ev.tune(key, c.x, c.y - Math.hypot(e.x - c.x, e.y - c.y)) } },
+        double: () => { if (!vol) this.ev.set({ [key]: 0 }) },
+        wheel: (d) => by((-d / 100) * (vol ? 0.04 : 0.1))
       })
     }
-    knob('knob_vol', 'volume', 0, 1, 40); knob('knob_bass', 'bass', -1, 1, 20); knob('knob_treble', 'treble', -1, 1, 20); knob('knob_bal', 'balance', -1, 1, 20)
+    knob('knob_vol', 'volume', 12); knob('knob_bass', 'bass', 24); knob('knob_treble', 'treble', 24); knob('knob_bal', 'balance', 24)
     hands.add({ on: room.get('amp_power'), when: here, priority: 2, label: () => t(this.power.target ? 'power.off' : 'power.on'), up: () => { foley.play('channel', 0.8); this.setPower(!this.power.target) } })
   }
 

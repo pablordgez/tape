@@ -1,8 +1,8 @@
 const es = {
   'go.room': 'Cuarto', 'go.shelf': 'Estantería', 'go.deck': 'Pletina', 'go.walkman': 'Walkman', 'go.tv': 'Tele', 'go.bench': 'Mesa',
   'key.play': 'Reproducir', 'key.stop': 'Parar', 'key.pause': 'Pausa', 'key.rew': 'Rebobinar', 'key.ff': 'Avanzar', 'key.eject': 'Abrir', 'key.rec': 'Grabar',
-  'door.open': 'Abrir la puerta', 'door.close': 'Cerrar la puerta', 'lever.type': 'Tipo de cinta', 'lever.rev': 'Autorreverso', 'lever.mon': 'Sonido limpio o de cinta', 'lever.dub': 'Velocidad de copia',
-  'knob.volume': 'Volumen', 'knob.bass': 'Graves', 'knob.treble': 'Agudos', 'knob.balance': 'Balance', 'power.on': 'Encender', 'power.off': 'Apagar', 'counter.reset': 'Contador a cero',
+  'door.open': 'Abrir la puerta', 'door.close': 'Cerrar la puerta', 'door.put': 'Meter la cinta', 'lever.type': 'Tipo de cinta', 'lever.rev': 'Autorreverso', 'lever.mon': 'Sonido limpio o de cinta', 'lever.dub': 'Velocidad de copia',
+  'knob.volume': 'Volumen', 'knob.bass': 'Graves', 'knob.treble': 'Agudos', 'knob.balance': 'Balance', 'knob.how': 'gira, usa la rueda o haz clic', 'power.on': 'Encender', 'power.off': 'Apagar', 'counter.reset': 'Contador a cero',
   'tv.on': 'Encender la tele', 'tv.off': 'Apagar la tele', 'tv.channel': 'Canal', 'tv.color': 'Color', 'tv.gain': 'Ganancia',
   'viz.scope': 'Osciloscopio', 'viz.spectrum': 'Espectro', 'viz.vu': 'Vúmetros', 'viz.waterfall': 'Cascada', 'viz.vector': 'Vectorscopio', 'viz.trip': 'Viaje', 'viz.notape': 'SIN CINTA',
   side: 'Cara', tapes: 'cintas', songs: 'canciones', tape: 'cinta', song: 'canción',
@@ -37,8 +37,8 @@ type Key = keyof typeof es
 const en: Record<Key, string> = {
   'go.room': 'Room', 'go.shelf': 'Shelf', 'go.deck': 'Deck', 'go.walkman': 'Walkman', 'go.tv': 'TV', 'go.bench': 'Desk',
   'key.play': 'Play', 'key.stop': 'Stop', 'key.pause': 'Pause', 'key.rew': 'Rewind', 'key.ff': 'Fast forward', 'key.eject': 'Open', 'key.rec': 'Record',
-  'door.open': 'Open the door', 'door.close': 'Close the door', 'lever.type': 'Tape type', 'lever.rev': 'Auto reverse', 'lever.mon': 'Clean or tape sound', 'lever.dub': 'Dubbing speed',
-  'knob.volume': 'Volume', 'knob.bass': 'Bass', 'knob.treble': 'Treble', 'knob.balance': 'Balance', 'power.on': 'Switch on', 'power.off': 'Switch off', 'counter.reset': 'Reset counter',
+  'door.open': 'Open the door', 'door.close': 'Close the door', 'door.put': 'Put the tape in', 'lever.type': 'Tape type', 'lever.rev': 'Auto reverse', 'lever.mon': 'Clean or tape sound', 'lever.dub': 'Dubbing speed',
+  'knob.volume': 'Volume', 'knob.bass': 'Bass', 'knob.treble': 'Treble', 'knob.balance': 'Balance', 'knob.how': 'turn, scroll or click', 'power.on': 'Switch on', 'power.off': 'Switch off', 'counter.reset': 'Reset counter',
   'tv.on': 'Turn the TV on', 'tv.off': 'Turn the TV off', 'tv.channel': 'Channel', 'tv.color': 'Colour', 'tv.gain': 'Gain',
   'viz.scope': 'Oscilloscope', 'viz.spectrum': 'Spectrum', 'viz.vu': 'VU meters', 'viz.waterfall': 'Waterfall', 'viz.vector': 'Vectorscope', 'viz.trip': 'Trip', 'viz.notape': 'NO TAPE',
   side: 'Side', tapes: 'tapes', songs: 'songs', tape: 'tape', song: 'song',

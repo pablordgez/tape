@@ -34,7 +34,7 @@ export function keyboard(c: Ctx) {
     if (letter && !h && (place === 'shelf' || place === 'room')) { e.preventDefault(); house.go('shelf'); c.search(lib.query.value + e.key, true); return }
     if (!mod && /^[1-6]$/.test(e.key)) { house.go(places[Number(e.key) - 1]); return }
 
-    if (e.key === 'Escape') { e.preventDefault(); if (c.escape()) return; if (h && place !== 'bench') void house.putAway(h); else if (lib.query.value) c.search(''); else house.go('room'); return }
+    if (e.key === 'Escape') { e.preventDefault(); if (c.escape()) return; if (h) void house.putAway(h); else if (lib.query.value) c.search(''); else house.go('room'); return }
     if (e.key.startsWith('Arrow')) {
       const dx = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0, dy = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0
       if (onShelf) { e.preventDefault(); const id = house.shelf.neighbor(house.shelf.hover, dx, dy); house.shelf.hover = id; if (id) house.shelf.reveal(id); house.foley.play('tick', 0.5); speak(id); return }

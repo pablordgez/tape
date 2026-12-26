@@ -47,6 +47,8 @@ export class Player extends Emitter<Events> {
   private cut: Cut | null = null
   private resume = false
   private skipping = false
+  /** Para oír la cara que mira hacia dentro hay que darle la vuelta a la cinta. Quien la mueve dice si se encarga. */
+  turnOver: ((id: DeckId, side: Side, index: number) => boolean) | null = null
   /** Añade una canción a la cinta que se graba. Lo cumple quien guarda los mixtapes. */
   append: (t: Tape, side: Side, track: Track) => Promise<Tape> = async (t) => t
 
@@ -160,20 +162,21 @@ export class Player extends Emitter<Events> {
       const n = i < 0 ? undefined : cuts[i + 1]
       if (n) return this.seek(n.start)
       const o = b.tape.sides[other(b.side)]
-      if (o.length && b.id !== 'W' && this.settings().reverse !== 'one') return this.goto(other(b.side), 0)
+      if (o.length) return this.goto(other(b.side), 0)
       return this.seek(sideSeconds(b.tape.length))
     }
     const here = i < 0 ? cuts.length - 1 : i, c = cuts[here]
     if (!c) return this.seek(0)
     if (b.pos - c.start > 3 || here === 0) {
-      if (here === 0 && b.pos - c.start <= 3 && b.side === 'b' && b.id !== 'W' && this.settings().reverse !== 'one') return this.goto('a', b.tape.sides.a.length - 1)
+      if (here === 0 && b.pos - c.start <= 3 && b.side === 'b' && b.tape.sides.a.length) return this.goto('a', b.tape.sides.a.length - 1)
       return this.seek(c.start)
     }
     this.seek(cuts[here - 1].start)
   }
   goto(side: Side, index: number, id: DeckId = this.active ?? 'A') {
     const b = this.bays[id], c = b.tape?.sides[side][index]
-    if (!c || !b.tape) return
+    if (!c || !b.tape || this.rec) return
+    if (side !== b.side && side !== b.facing && this.turnOver?.(id, side, index)) return
     const was = this.active === id ? this.motion : 'stop'
     if (side !== b.side) { this.engine.stop(); if (id === 'W') b.facing = side; b.side = side; b.pos = sideSeconds(b.tape.length) - b.pos; this.emit('reverse', id) }
     this.focus(id)

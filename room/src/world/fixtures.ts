@@ -16,7 +16,7 @@ type G = CanvasRenderingContext2D
 const font = (g: G, f: keyof typeof FONTS, z: number, w?: number) => { const q = FONTS[f]; (g as any).fontStretch = q.stretch; g.font = `${w ?? q.weight} ${z}px ${q.css}` }
 export const HOURS = { dawn: 7.1, day: 13, dusk: 19.3, night: 23 } as const
 
-export interface FixtureEvents { set(p: Partial<Settings>): void; addMusic(): void; manual(): void; blank(): void; go(p: Place): void }
+export interface FixtureEvents { set(p: Partial<Settings>): void; addMusic(): void; manual(): void; blank(): void; go(p: Place): void; /** Hay algo en la mano o en la mesa. */ busy(): boolean }
 
 export class Fixtures {
   private hands3: { h: Group; m: Group; s: Group }
@@ -68,7 +68,7 @@ export class Fixtures {
     hands.add({ on: [this.room.get('clock'), this.room.get('clock_face')], when: () => place() === 'room' || place() === 'shelf', label: () => t('clock'), up: (_g, tap) => { if (tap) { foley.play('ratchet'); const seq = ['auto', ...Object.values(HOURS)] as const, i = seq.indexOf(s().hour as never); ev.set({ hour: seq[(i + 1) % seq.length] as Settings['hour'] }) } } })
     hands.add({ on: this.room.get('manual'), when: () => place() !== 'bench', label: () => t('manual'), hover: (o) => o && foley.play('tick', 0.4), up: (_g, tap) => { if (tap) { foley.play('paper'); ev.manual() } } })
     hands.add({ on: [this.room.get('musicbox'), this.room.get('musiclid')], label: () => t('musicbox'), when: () => place() !== 'bench', hover: (o) => { this.lidHover = o; if (o) foley.play('paper', 0.4, 0.7) }, up: (_g, tap) => { if (tap) ev.addMusic() } })
-    hands.add({ on: this.blanks, when: () => place() === 'room' || place() === 'bench', priority: 1, label: () => t('mix.new'), hover: (o) => o && foley.play('tick', 0.4), up: (_g, tap) => { if (tap) { foley.play('shelfOut'); ev.blank() } } })
+    hands.add({ on: this.blanks, when: () => (place() === 'room' || place() === 'bench') && !ev.busy(), priority: 1, label: () => t('mix.new'), hover: (o) => o && foley.play('tick', 0.4), up: (_g, tap) => { if (tap) { foley.play('shelfOut'); ev.blank() } } })
     // en la vista general, la plancha lleva a la mesa
     hands.add({ on: [this.room.get('cutmat'), this.room.get('dymo_body'), this.room.get('pencup'), ...[0, 1, 2].map((i) => this.room.get('washi' + i))], when: () => place() !== 'bench', label: () => t('go.bench'), hover: (o) => o && foley.play('tick', 0.4), up: (_g, tap) => { if (tap) ev.go('bench') } })
   }
