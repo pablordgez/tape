@@ -261,8 +261,8 @@ def amp():
             for z in (-0.35, -2.5):
                 body.append(cyl("f", (sx * 1.85, -0.03, z), 0.18, 0.1, M["rubber"], 0.015, axis="y", n=28))
         join("amp_body", body)
-        # caja de vúmetros, abierta por delante
-        well = box("meter_box", (-0.72, 0.93, -0.13), (2.46, 0.78, 0.1), 0, m=M["black"])
+        # fondo de los vúmetros, un pelo por delante del hueco del frontal, que acaba en -0.08: al ras parpadeaban
+        well = box("meter_box", (-0.72, 0.93, -0.127), (2.46, 0.78, 0.1), 0, m=M["black"])
         rbox("meter_glass", (-0.72, 0.93, -0.012), 2.44, 0.76, 0.014, 0.033, M["glass"], r=0.003, atlas="")
         sc = []
         for sx in (-1, 1):
